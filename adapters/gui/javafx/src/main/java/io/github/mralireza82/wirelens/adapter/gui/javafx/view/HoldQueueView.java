@@ -2,9 +2,9 @@ package io.github.mralireza82.wirelens.adapter.gui.javafx.view;
 
 import atlantafx.base.controls.Spacer;
 import atlantafx.base.theme.Styles;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Formats;
+import io.github.mralireza82.wirelens.presentation.traffic.format.Formats;
 import io.github.mralireza82.wirelens.presentation.traffic.state.ComposerMode;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.EndpointInput;
+import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.FxEndpointInput;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.TrafficPanelViewModel;
 import io.github.mralireza82.wirelens.inspection.application.render.PayloadRenderer;
 import io.github.mralireza82.wirelens.inspection.application.render.PayloadSyntaxException;
@@ -143,10 +143,10 @@ final class HoldQueueView extends VBox {
     }
 
     private void sendCopy(HeldMessage message) {
-        EndpointInput target = defaultCopyTarget.get()
-                .map(endpoint -> new EndpointInput(endpoint.address().toString(),
+        FxEndpointInput target = defaultCopyTarget.get()
+                .map(endpoint -> new FxEndpointInput(endpoint.address().toString(),
                         Integer.toString(endpoint.port().value())))
-                .orElseGet(() -> new EndpointInput("", ""));
+                .orElseGet(() -> new FxEndpointInput("", ""));
         TextField address = new TextField();
         address.textProperty().bindBidirectional(target.address());
         address.setPromptText("IP address");

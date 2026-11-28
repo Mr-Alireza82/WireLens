@@ -1,6 +1,6 @@
 package io.github.mralireza82.wirelens.adapter.gui.javafx.view;
 
-import io.github.mralireza82.wirelens.adapter.gui.javafx.AppDependencies;
+import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficScreenDependencies;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.MainViewModel;
 import io.github.mralireza82.wirelens.inspection.application.port.out.CaptureExporter;
 import io.github.mralireza82.wirelens.inspection.application.port.out.CaptureImporter;
@@ -182,7 +182,7 @@ class LayoutContractTest {
             public void save(UserSettings value) {
             }
         };
-        return new MainViewModel(new AppDependencies(proxy, proxy, hold, new TrafficStatistics(clock), events,
+        return new MainViewModel(new TrafficScreenDependencies(proxy, proxy, hold, new TrafficStatistics(clock), events,
                 List.of(exporter), importer, (payload, target) -> { }, settings, clock),
                 Runnable::run, Runnable::run, (message, error) -> { });
     }

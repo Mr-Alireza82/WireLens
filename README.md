@@ -215,11 +215,12 @@ contexts/              bounded contexts: the features (domain + application)
   inspection/          rendering, filters, capture ports, statistics
 presentation/          platform-neutral: no GUI toolkit allowed
   layout/              breakpoints (5 width, 3 height size classes), arrangements, splits
-  screens/traffic/     the traffic screen's layout rules per size class, its remembered settings
+  observable/          observable state for view models (values, derived values, lists with changes)
+  screens/traffic/     the traffic screen's view models, its layout rules per size class, its settings
 adapters/              grouped by technology; one technology may serve several platforms
   connection/tcp/      TCP relay engine (Windows, Linux, Android)
   connection/udp/      UDP relay (empty for now)
-  gui/javafx/          JavaFX UI (Windows, Linux)
+  gui/javafx/          JavaFX UI (Windows, Linux): views plus a thin bridge to the view models
   gui/compose/         Jetpack Compose UI (Android, not started)
   storage/file/        JSON Lines captures, text report, raw .bin files
   storage/sqlite/      settings in SQLite (desktop)
@@ -256,6 +257,11 @@ the screen stretches smoothly inside a size class. The JavaFX adapter only draws
 while the window is resized; a Compose adapter will draw the same rules. Colours come from
 `shared/design-tokens`, turned into JavaFX CSS by `TokenStylesheet`.
 
+**Where do the view models live?** In `presentation/screens/traffic`, in plain Java (`TrafficScreenModel`,
+`TrafficPanelModel`, `EndpointInput`) on top of the small state kit in `presentation/observable`. The JavaFX
+adapter wraps them in JavaFX properties and lists (`FxState`), so the views use ordinary JavaFX bindings but
+hold no rules of their own, and a Compose adapter can reuse the same view models.
+
 See **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the event flow, the threading model, memory
 limits, the design patterns used, and how to extend WireLens. See **[docs/ARTICLE.md](docs/ARTICLE.md)**
 for the story behind the design.
@@ -288,7 +294,7 @@ Gradle then substitutes the dependency with the local project (a composite build
 ./gradlew test
 ```
 
-There are 158 tests across all modules:
+There are 210 tests across all modules:
 
 * **Domain**: IPv4 and IPv6 parsing and canonical form (RFC 5952), checked against the JDK. Ports,
   endpoints, and payload immutability.
@@ -301,8 +307,8 @@ There are 158 tests across all modules:
   turning Hold off, and sending a copy elsewhere.
 * **Storage**: a lossless JSON Lines round trip for every event kind, corrupt-file errors, and settings
   persistence.
-* **UI view models** (no screen needed): history and byte limits, pause, filters, endpoint validation,
-  the send box, the start/stop flow, and export ordering.
+* **View models** (plain Java, no screen needed): history and byte limits, pause, filters, sorting while
+  the history rolls, endpoint validation, the send box, the start/stop flow, and export ordering.
 
 **Load test:** `./gradlew :apps:windows:run --args="--stress"` adds four clients that send as fast as they
 can. In a 45-second run on a 4-core container with software rendering, WireLens relayed about 350 MB/s

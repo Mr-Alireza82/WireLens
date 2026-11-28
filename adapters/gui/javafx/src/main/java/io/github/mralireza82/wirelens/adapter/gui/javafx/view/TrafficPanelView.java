@@ -4,9 +4,9 @@ import atlantafx.base.controls.CustomTextField;
 import atlantafx.base.controls.Spacer;
 import atlantafx.base.theme.Styles;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Clipboards;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Formats;
+import io.github.mralireza82.wirelens.presentation.traffic.format.Formats;
 import io.github.mralireza82.wirelens.presentation.traffic.state.ComposerMode;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.EndpointInput;
+import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.FxEndpointInput;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.MainViewModel;
 import io.github.mralireza82.wirelens.presentation.layout.Arrangement;
 import io.github.mralireza82.wirelens.presentation.layout.Split;
@@ -132,7 +132,7 @@ public final class TrafficPanelView extends VBox {
     }
 
     private Node endpointForm(boolean source) {
-        EndpointInput input = model.endpoint();
+        FxEndpointInput input = model.endpoint();
         Label caption = new Label(source ? "Listen on" : "Forward to");
         caption.getStyleClass().add("field-label");
         caption.setMinWidth(Label.USE_PREF_SIZE);
@@ -222,7 +222,7 @@ public final class TrafficPanelView extends VBox {
         return new VBox(4, row, feedback);
     }
 
-    private static String firstError(EndpointInput input, String hint) {
+    private static String firstError(FxEndpointInput input, String hint) {
         if (!input.addressError().get().isEmpty()) {
             return input.addressError().get();
         }

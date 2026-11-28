@@ -2,7 +2,7 @@ package io.github.mralireza82.wirelens.adapter.gui.javafx.view;
 
 import atlantafx.base.controls.Spacer;
 import atlantafx.base.theme.Styles;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Formats;
+import io.github.mralireza82.wirelens.presentation.traffic.format.Formats;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.MainViewModel;
 import io.github.mralireza82.wirelens.relay.application.proxy.ProxyState;
 import io.github.mralireza82.wirelens.relay.application.proxy.ProxyStatus;

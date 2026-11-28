@@ -29,6 +29,7 @@ include(
     ":contexts:inspection",
     // platform-neutral presentation: breakpoints, layout rules, screen state
     ":presentation:layout",
+    ":presentation:observable",
     ":presentation:screens:traffic",
     // adapters, grouped by technology (a technology may serve several platforms)
     ":adapters:connection:tcp",

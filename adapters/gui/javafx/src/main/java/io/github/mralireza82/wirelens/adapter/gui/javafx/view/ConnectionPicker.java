@@ -4,7 +4,7 @@ import atlantafx.base.controls.CustomTextField;
 import atlantafx.base.controls.Popover;
 import atlantafx.base.controls.Spacer;
 import atlantafx.base.theme.Styles;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Formats;
+import io.github.mralireza82.wirelens.presentation.traffic.format.Formats;
 import io.github.mralireza82.wirelens.presentation.traffic.state.ConnectionSummary;
 import javafx.application.Platform;
 import javafx.beans.property.ObjectProperty;

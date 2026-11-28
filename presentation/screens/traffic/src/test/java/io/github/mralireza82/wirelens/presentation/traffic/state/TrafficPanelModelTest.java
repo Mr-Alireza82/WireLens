@@ -1,9 +1,4 @@
-package io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel;
-
-import io.github.mralireza82.wirelens.presentation.traffic.state.ComposerMode;
-import io.github.mralireza82.wirelens.presentation.traffic.state.ConnectionSummary;
-import io.github.mralireza82.wirelens.presentation.traffic.state.SortOrder;
-import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficEntry;
+package io.github.mralireza82.wirelens.presentation.traffic.state;
 
 import io.github.mralireza82.wirelens.relay.application.port.in.ConnectionCommands;
 import io.github.mralireza82.wirelens.inspection.application.render.Radix;
@@ -17,8 +12,7 @@ import io.github.mralireza82.wirelens.relay.domain.traffic.Link;
 import io.github.mralireza82.wirelens.kernel.bytes.Payload;
 import io.github.mralireza82.wirelens.relay.domain.traffic.Side;
 import io.github.mralireza82.wirelens.relay.domain.traffic.TrafficEvent;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableSet;
+import io.github.mralireza82.wirelens.presentation.observable.State;
 import io.github.mralireza82.wirelens.relay.application.intercept.HoldService;
 import java.time.Clock;
 import java.util.Optional;
@@ -34,9 +28,9 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Runs without a JavaFX toolkit: properties, bindings and FilteredList work headless. */
-class TrafficPanelViewModelTest {
-    private final ObservableSet<ConnectionId> open = FXCollections.observableSet();
+/** Plain Java: no GUI toolkit is needed to test the panel. */
+class TrafficPanelModelTest {
+    private final State<Set<ConnectionId>> open = State.of(Set.of());
     private final List<String> sent = new ArrayList<>();
     private final List<String> notifications = new ArrayList<>();
     private final ConnectionCommands commands = new ConnectionCommands() {
@@ -55,10 +49,10 @@ class TrafficPanelViewModelTest {
 
         @Override
         public Set<ConnectionId> openConnections() {
-            return open;
+            return open.get();
         }
     };
-    private final TrafficPanelViewModel panel = new TrafficPanelViewModel(Side.SOURCE,
+    private final TrafficPanelModel panel = new TrafficPanelModel(Side.SOURCE,
             new EndpointInput("127.0.0.1", "9000"), RenderSettings.DEFAULT, 1000, 10_000, commands,
             new HoldService(event -> { }, (target, payload, timeout) -> Payload.empty(), Clock.systemUTC()), open,
             Runnable::run, Runnable::run, (message, error) -> notifications.add((error ? "ERR " : "") + message));
@@ -72,7 +66,7 @@ class TrafficPanelViewModelTest {
     @Test
     void keepsOnlyItsOwnSide() {
         panel.accept(List.of(data(1, Side.SOURCE, "a"), data(1, Side.DESTINATION, "b"), data(2, Side.SOURCE, "c")));
-        assertThat(panel.entries()).extracting(TrafficEntry::number).containsExactly(1L, 2L);
+        assertThat(panel.entries().items()).extracting(TrafficEntry::number).containsExactly(1L, 2L);
     }
 
     @Test
@@ -83,9 +77,9 @@ class TrafficPanelViewModelTest {
         }
         panel.accept(batch.subList(0, 700));
         panel.accept(batch.subList(700, 2500));
-        assertThat(panel.entries()).hasSize(1000);
-        assertThat(panel.entries().getFirst().number()).isEqualTo(1501);
-        assertThat(panel.entries().getLast().number()).isEqualTo(2500);
+        assertThat(panel.entries().items()).hasSize(1000);
+        assertThat(panel.entries().items().getFirst().number()).isEqualTo(1501);
+        assertThat(panel.entries().items().getLast().number()).isEqualTo(2500);
     }
 
     @Test
@@ -99,8 +93,8 @@ class TrafficPanelViewModelTest {
         assertThat(panel.retainedBytes()).isEqualTo(5 * 1024);
         panel.accept(batch.subList(5, 25));
         assertThat(panel.retainedBytes()).isLessThanOrEqualTo(10_000);
-        assertThat(panel.entries()).hasSize(9);
-        assertThat(panel.entries().getLast().number()).isEqualTo(25);
+        assertThat(panel.entries().items()).hasSize(9);
+        assertThat(panel.entries().items().getLast().number()).isEqualTo(25);
         panel.clear();
         assertThat(panel.retainedBytes()).isZero();
     }
@@ -109,12 +103,12 @@ class TrafficPanelViewModelTest {
     void pausingSkipsButCounts() {
         panel.togglePause();
         panel.accept(List.of(data(1, Side.SOURCE, "a"), data(1, Side.SOURCE, "b")));
-        assertThat(panel.entries()).isEmpty();
-        assertThat(panel.skippedWhilePaused().get()).isEqualTo(2);
+        assertThat(panel.entries().items()).isEmpty();
+        assertThat(panel.skippedWhilePaused().get()).isEqualTo(2L);
         panel.togglePause();
         assertThat(panel.skippedWhilePaused().get()).isZero();
         panel.accept(List.of(data(1, Side.SOURCE, "c")));
-        assertThat(panel.entries()).hasSize(1);
+        assertThat(panel.entries().items()).hasSize(1);
     }
 
     @Test
@@ -124,17 +118,17 @@ class TrafficPanelViewModelTest {
         panel.query().set("HELLO");
         assertThat(panel.visibleEntries()).hasSize(1);
         panel.query().set("");
-        panel.kinds().set(EnumSet.of(EventKind.NOTICE));
+        panel.kinds().set(Set.copyOf(EnumSet.of(EventKind.NOTICE)));
         assertThat(panel.visibleEvents()).singleElement().isInstanceOf(TrafficEvent.Notice.class);
         panel.focusConnection(new ConnectionId(2));
-        panel.kinds().set(EnumSet.allOf(EventKind.class));
+        panel.kinds().set(Set.copyOf(EnumSet.allOf(EventKind.class)));
         assertThat(panel.visibleEntries()).hasSize(1);
     }
 
     @Test
     void rendersWithTheCurrentSettingsWithoutTouchingTheEvent() {
         panel.accept(List.of(data(1, Side.SOURCE, "\u0000\u008E")));
-        TrafficEntry entry = panel.entries().getFirst();
+        TrafficEntry entry = panel.entries().items().getFirst();
         var renderer = new io.github.mralireza82.wirelens.inspection.application.render.PayloadRenderer();
         assertThat(entry.previewNumbers(renderer, panel.settings().get(), 64)).isEqualTo("00 8E");
         panel.settings().set(panel.settings().get().withRadix(Radix.BINARY).withSeparator("-"));
@@ -152,7 +146,7 @@ class TrafficPanelViewModelTest {
                 Endpoint.of("127.0.0.1", 9000), Optional.empty(), Instant.now(), true);
         panel.target().set(seven);
         assertThat(panel.canSend().get()).isFalse(); // connection not open
-        open.add(new ConnectionId(7));
+        open.set(Set.of(new ConnectionId(7)));
         assertThat(panel.composerTarget().get()).contains(new ConnectionId(7));
         assertThat(panel.canSend().get()).isTrue();
 
@@ -166,15 +160,15 @@ class TrafficPanelViewModelTest {
     void sortsWithoutLosingTheFilter() {
         panel.accept(List.of(data(1, Side.SOURCE, "aaaa"), data(2, Side.SOURCE, "b"), data(1, Side.SOURCE, "cc")));
         panel.sortOrder().set(SortOrder.LARGEST_FIRST);
-        assertThat(panel.displayedEntries()).extracting(TrafficEntry::number).containsExactly(1L, 3L, 2L);
+        assertThat(panel.displayedEntries().items()).extracting(TrafficEntry::number).containsExactly(1L, 3L, 2L);
         assertThat(panel.followLatest().get()).isFalse();
         panel.sortOrder().set(SortOrder.BY_CONNECTION);
-        assertThat(panel.displayedEntries()).extracting(TrafficEntry::number).containsExactly(1L, 3L, 2L);
+        assertThat(panel.displayedEntries().items()).extracting(TrafficEntry::number).containsExactly(1L, 3L, 2L);
         panel.sortOrder().set(SortOrder.NEWEST_FIRST);
         panel.query().set("#1");
-        assertThat(panel.displayedEntries()).extracting(TrafficEntry::number).containsExactly(3L, 1L);
+        assertThat(panel.displayedEntries().items()).extracting(TrafficEntry::number).containsExactly(3L, 1L);
         panel.sortOrder().set(SortOrder.LIVE);
-        assertThat(panel.displayedEntries()).extracting(TrafficEntry::number).containsExactly(1L, 3L);
+        assertThat(panel.displayedEntries().items()).extracting(TrafficEntry::number).containsExactly(1L, 3L);
         assertThat(panel.followLatest().get()).isTrue();
     }
 
@@ -190,7 +184,7 @@ class TrafficPanelViewModelTest {
 
     @Test
     void reportsSendFailures() {
-        open.add(new ConnectionId(13));
+        open.set(Set.of(new ConnectionId(13)));
         panel.target().set(new ConnectionSummary(new ConnectionId(13), Endpoint.of("10.0.0.2", 5000),
                 Endpoint.of("127.0.0.1", 9000), Optional.empty(), Instant.now(), true));
         panel.composerMode().set(ComposerMode.TEXT);
@@ -213,5 +207,38 @@ class TrafficPanelViewModelTest {
         assertThat(input.portError().get()).contains("65535");
         input.port().set("443");
         assertThat(input.endpoint().orElseThrow()).hasToString("[2001:db8::1]:443");
+    }
+
+    @Test
+    void displayedListStaysCorrectWhileTheHistoryRolls() {
+        TrafficPanelModel small = new TrafficPanelModel(Side.SOURCE, new EndpointInput("127.0.0.1", "9000"),
+                RenderSettings.DEFAULT, 50, 1_000_000, commands,
+                new HoldService(event -> { }, (target, payload, timeout) -> Payload.empty(), Clock.systemUTC()), open,
+                Runnable::run, Runnable::run, (message, error) -> { });
+        java.util.Random random = new java.util.Random(7);
+        for (SortOrder order : SortOrder.values()) {
+            small.sortOrder().set(order);
+            small.query().set(order.ordinal() % 2 == 0 ? "" : "#2");
+            for (int round = 0; round < 40; round++) {
+                List<TrafficEvent> batch = new ArrayList<>();
+                for (int i = random.nextInt(6); i >= 0; i--) {
+                    batch.add(data(1 + random.nextInt(3), Side.SOURCE, "x".repeat(1 + random.nextInt(9))));
+                }
+                small.accept(batch);
+                List<TrafficEntry> expected = new ArrayList<>(small.visibleEntries());
+                order.comparator().ifPresent(expected::sort);
+                assertThat(small.displayedEntries().items()).as(order + " round " + round)
+                        .containsExactlyElementsOf(expected);
+            }
+        }
+    }
+
+    @Test
+    void liveAppendIsOneChange() {
+        List<io.github.mralireza82.wirelens.presentation.observable.ListChange<TrafficEntry>> changes = new ArrayList<>();
+        panel.displayedEntries().subscribe(changes::add);
+        panel.accept(List.of(data(1, Side.SOURCE, "a"), data(1, Side.SOURCE, "b"), data(1, Side.SOURCE, "c")));
+        assertThat(changes).singleElement()
+                .isInstanceOf(io.github.mralireza82.wirelens.presentation.observable.ListChange.Added.class);
     }
 }

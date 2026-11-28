@@ -1,5 +1,6 @@
 package io.github.mralireza82.wirelens.adapter.gui.javafx;
 
+import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficScreenDependencies;
 import atlantafx.base.theme.PrimerDark;
 import atlantafx.base.theme.PrimerLight;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.util.MonoFont;
@@ -30,12 +31,12 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The JavaFX entry point. JavaFX creates this class itself, so the composition root hands over the dependencies
- * through {@link #launch(AppDependencies, String...)} before the toolkit starts.
+ * through {@link #launch(TrafficScreenDependencies, String...)} before the toolkit starts.
  */
 public final class WireLensApplication extends Application {
     private static final int UI_QUEUE_CAPACITY = 200_000;
     private static final long UI_QUEUE_BYTES = 48L * 1024 * 1024;
-    private static volatile AppDependencies dependencies;
+    private static volatile TrafficScreenDependencies dependencies;
     private static final java.util.concurrent.CompletableFuture<Void> READY = new java.util.concurrent.CompletableFuture<>();
 
     private final ExecutorService background = Executors.newSingleThreadExecutor(runnable -> {
@@ -48,7 +49,7 @@ public final class WireLensApplication extends Application {
     private Timeline ticker;
 
     /** Starts the UI; blocks until the window is closed. */
-    public static void launch(AppDependencies appDependencies, String... args) {
+    public static void launch(TrafficScreenDependencies appDependencies, String... args) {
         dependencies = Objects.requireNonNull(appDependencies, "appDependencies");
         Application.launch(WireLensApplication.class, args);
     }
@@ -60,7 +61,7 @@ public final class WireLensApplication extends Application {
 
     @Override
     public void start(Stage stage) {
-        AppDependencies deps = Objects.requireNonNull(dependencies, "call WireLensApplication.launch(...)");
+        TrafficScreenDependencies deps = Objects.requireNonNull(dependencies, "call WireLensApplication.launch(...)");
         bridge = new FxEventBridge(UI_QUEUE_CAPACITY, UI_QUEUE_BYTES, deps.clock());
         deps.events().add(bridge);
 

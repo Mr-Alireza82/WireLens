@@ -4,7 +4,7 @@ import dagger.Module;
 import dagger.Provides;
 import io.github.mralireza82.wirelens.adapter.connection.tcp.TcpOneShotSender;
 import io.github.mralireza82.wirelens.adapter.connection.tcp.TcpRelayEngine;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.AppDependencies;
+import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficScreenDependencies;
 import io.github.mralireza82.wirelens.adapter.storage.file.JsonLinesCapture;
 import io.github.mralireza82.wirelens.adapter.storage.file.RawPayloadWriter;
 import io.github.mralireza82.wirelens.adapter.storage.file.TextReportExporter;
@@ -107,10 +107,10 @@ public final class DesktopModule {
 
     @Provides
     @Singleton
-    static AppDependencies ui(ProxyService proxy, HoldService hold, TrafficStatistics statistics,
+    static TrafficScreenDependencies ui(ProxyService proxy, HoldService hold, TrafficStatistics statistics,
                               CompositeEventSink events, List<CaptureExporter> exporters, CaptureImporter importer,
                               PayloadFileWriter payloadWriter, SettingsRepository settings, Clock clock) {
-        return new AppDependencies(proxy, proxy, hold, statistics, events, exporters, importer, payloadWriter,
+        return new TrafficScreenDependencies(proxy, proxy, hold, statistics, events, exporters, importer, payloadWriter,
                 settings, clock);
     }
 }

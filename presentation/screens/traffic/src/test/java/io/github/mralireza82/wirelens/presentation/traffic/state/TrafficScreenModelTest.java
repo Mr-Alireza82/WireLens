@@ -1,6 +1,5 @@
-package io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel;
+package io.github.mralireza82.wirelens.presentation.traffic.state;
 
-import io.github.mralireza82.wirelens.adapter.gui.javafx.AppDependencies;
 import io.github.mralireza82.wirelens.relay.application.event.CompositeEventSink;
 import io.github.mralireza82.wirelens.inspection.application.port.out.CaptureExporter;
 import io.github.mralireza82.wirelens.inspection.application.port.out.CaptureImporter;
@@ -30,7 +29,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class MainViewModelTest {
+class TrafficScreenModelTest {
     private final List<Endpoint> started = new ArrayList<>();
     private final List<List<? extends TrafficEvent>> exported = new ArrayList<>();
     private UserSettings saved = UserSettings.DEFAULTS;
@@ -116,7 +115,7 @@ class MainViewModelTest {
     };
     private final HoldService hold = new HoldService(event -> { }, (target, payload, timeout) -> Payload.empty(),
             Clock.systemUTC());
-    private final MainViewModel model = new MainViewModel(new AppDependencies(proxy, proxy, hold, statistics, events,
+    private final TrafficScreenModel model = new TrafficScreenModel(new TrafficScreenDependencies(proxy, proxy, hold, statistics, events,
             List.of(exporter), importer, (payload, target) -> { }, settings, Clock.systemUTC()),
             Runnable::run, Runnable::run, (message, error) -> { });
 
@@ -162,9 +161,9 @@ class MainViewModelTest {
                 new TrafficEvent.ConnectionOpened(Instant.now(), link(2, Side.SOURCE))));
         model.accept(List.of(new TrafficEvent.ConnectionClosed(Instant.now(), link(1, Side.SOURCE), 0, 0,
                 Duration.ZERO, "client closed")));
-        assertThat(model.openConnections()).containsExactly(new ConnectionId(2));
+        assertThat(model.openConnections().get()).containsExactly(new ConnectionId(2));
         model.stop();
-        assertThat(model.openConnections()).isEmpty();
+        assertThat(model.openConnections().get()).isEmpty();
     }
 
     @Test
@@ -176,7 +175,7 @@ class MainViewModelTest {
         assertThat(exported.getFirst()).extracting(e -> ((TrafficEvent.Notice) e).message()).containsExactly("a", "b");
 
         model.openCapture(Path.of("x.t"));
-        assertThat(model.destination().entries()).hasSize(2);
+        assertThat(model.destination().entries().items()).hasSize(2);
     }
 
     @Test
@@ -187,7 +186,7 @@ class MainViewModelTest {
                 io.github.mralireza82.wirelens.relay.domain.traffic.DataOrigin.RELAYED));
         model.tick();
         assertThat(model.statistics().get().bytesFromClients()).isEqualTo(100);
-        assertThat(model.upstreamHistory()).hasSize(2);
+        assertThat(model.upstreamHistory().items()).hasSize(2);
         model.resetStatistics();
         assertThat(model.statistics().get().bytesFromClients()).isZero();
     }

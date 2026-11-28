@@ -25,7 +25,7 @@ flowchart TB
         sql[storage/sqlite<br/>settings]
     end
     subgraph Presentation["presentation (plain Java)"]
-        screen[screens/traffic<br/>layout spec · settings]
+        screen[screens/traffic<br/>view models · layout spec · settings]
         layout[layout<br/>size classes · splits]
     end
     subgraph Contexts["contexts (bounded contexts)"]
@@ -211,13 +211,22 @@ data events per second, a flat heap, and worst frame gaps similar to an idle win
 
 ## 7. The UI: MVVM
 
-* **View models** (`MainViewModel`, `TrafficPanelViewModel`, `EndpointInput`) hold all state as JavaFX
-  properties and bindings and contain the UI logic: validation, limits, pause, filter, send-box parsing,
-  and start/stop rules. They receive their executors (`background`, `ui`) as constructor arguments, so
-  tests run them synchronously without a toolkit.
+* **View models** (`TrafficScreenModel`, `TrafficPanelModel`, `EndpointInput`) live in
+  `presentation/screens/traffic` and are plain Java. They keep all screen state in the small kit from
+  `presentation/observable` (`State`, derived values, `ListState` with fine-grained `ListChange`s) and
+  contain the UI logic: validation, limits, pause, filter, sorting, send-box parsing, and start/stop rules.
+  They get their executors (`background`, `ui`) as constructor arguments, so tests run them synchronously
+  without a toolkit, and ArchUnit makes sure no JavaFX class ever reaches them.
+* **The JavaFX bridge** (`bind.FxState` plus `viewmodel.MainViewModel`, `TrafficPanelViewModel`,
+  `FxEndpointInput`) wraps each state in a JavaFX property or list, two-way where the user edits it. It
+  holds no rules. List changes pass through one by one ("3 rows added at the end"), so the `ListView`
+  keeps its scroll position and selection.
 * **Views** (`HeaderView`, `TrafficPanelView`, `EntryCell`, `InspectorView`) only build controls and
   bind to properties.
-* Validation reuses the domain: `EndpointInput` binds its error message to `IpAddress.validate(...)`, so
+* **The displayed list** (`DisplayedEntries`) is maintained incrementally: binary-search inserts and
+  removals in the chosen sort order, one change for the common "new rows in arrival order" case. A filter
+  or sort change rebuilds it once.
+* Validation reuses the domain: `EndpointInput` derives its error message from `IpAddress.validate(...)`, so
   the UI and the core can never disagree about what a valid address is.
 
 ## 8. Design patterns used
@@ -226,7 +235,7 @@ data events per second, a flat heap, and worst frame gaps similar to an idle win
 |---|---|
 | Hexagonal / ports and adapters | Module layout, `port.in` / `port.out` |
 | Value object | `IpAddress`, `Endpoint`, `Payload`, `RenderSettings`, `StatisticsSnapshot`, … |
-| Observer | `TrafficEventSink`, status listeners, JavaFX properties |
+| Observer | `TrafficEventSink`, status listeners, `presentation/observable` (`State`, `ListState`) |
 | Composite | `CompositeEventSink` (fan-out with isolation of failing subscribers) |
 | Facade / application service | `ProxyService`, `HoldService` |
 | Gate / interceptor (with futures as the rendezvous) | `TrafficGate`, `HoldService`, `HoldDecision` (sealed) |
@@ -235,7 +244,8 @@ data events per second, a flat heap, and worst frame gaps similar to an idle win
 | Specification | `TrafficFilter` (a `Predicate<TrafficEvent>`) |
 | Flyweight | `ByteDigits` lookup tables shared by every render |
 | Producer/consumer with batching | `FxEventBridge` |
-| MVVM | `adapters/gui/javafx` |
+| MVVM | view models in `presentation/screens/traffic`, views in `adapters/gui/javafx` |
+| Adapter / bridge | `FxState` (presentation state to JavaFX properties and lists) |
 | Composition root / dependency injection | `di/dagger` (`DesktopModule`, `DesktopComponent`), `apps/windows` `Main` |
 
 ## 9. Use of the base-conversion library

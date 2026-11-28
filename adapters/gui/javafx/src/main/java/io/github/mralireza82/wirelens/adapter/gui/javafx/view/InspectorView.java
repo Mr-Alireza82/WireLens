@@ -3,7 +3,7 @@ package io.github.mralireza82.wirelens.adapter.gui.javafx.view;
 import atlantafx.base.controls.Spacer;
 import atlantafx.base.theme.Styles;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Clipboards;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Formats;
+import io.github.mralireza82.wirelens.presentation.traffic.format.Formats;
 import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficEntry;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.TrafficPanelViewModel;
 import io.github.mralireza82.wirelens.inspection.application.render.PayloadRenderer;

@@ -1,4 +1,4 @@
-package io.github.mralireza82.wirelens.adapter.gui.javafx.util;
+package io.github.mralireza82.wirelens.presentation.traffic.format;
 
 import java.time.Duration;
 import java.time.Instant;
