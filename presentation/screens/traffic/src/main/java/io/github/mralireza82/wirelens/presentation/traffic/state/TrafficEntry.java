@@ -1,4 +1,4 @@
-package io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel;
+package io.github.mralireza82.wirelens.presentation.traffic.state;
 
 import io.github.mralireza82.wirelens.inspection.application.render.PayloadRenderer;
 import io.github.mralireza82.wirelens.inspection.application.render.RenderSettings;

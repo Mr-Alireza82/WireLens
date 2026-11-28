@@ -44,8 +44,10 @@ public record TrafficScreenLayout(Arrangement panels, Split panelSplit, Arrangem
     public enum HeaderDensity {
         /** Title row with the route, plus the statistics tiles and throughput chart. */
         FULL,
-        /** Title row only (no route text, no statistics): for narrow or short windows. */
-        CONDENSED
+        /** Title row only (no route text, no statistics): for medium or short windows. */
+        CONDENSED,
+        /** Logo, status and icon-only buttons: for COMPACT width (phones, POS terminals). */
+        MINIMAL
     }
 
     /**
@@ -60,7 +62,7 @@ public record TrafficScreenLayout(Arrangement panels, Split panelSplit, Arrangem
      *                    side inside each panel
      * </pre>
      *
-     * The header is condensed below EXPANDED width or at COMPACT height.
+     * The header is MINIMAL at COMPACT width, CONDENSED below EXPANDED width or at COMPACT height, otherwise FULL.
      */
     public static TrafficScreenLayout forSize(WindowSizeClass size) {
         Objects.requireNonNull(size, "size");
@@ -80,8 +82,14 @@ public record TrafficScreenLayout(Arrangement panels, Split panelSplit, Arrangem
         Arrangement listAndInspector = inspectorBeside ? Arrangement.SIDE_BY_SIDE : Arrangement.STACKED;
         Split listSplit = inspectorBeside ? LIST_BESIDE_INSPECTOR : LIST_OVER_INSPECTOR;
 
-        HeaderDensity header = width.isAtLeast(WidthClass.EXPANDED) && !shortWindow
-                ? HeaderDensity.FULL : HeaderDensity.CONDENSED;
+        HeaderDensity header;
+        if (width == WidthClass.COMPACT) {
+            header = HeaderDensity.MINIMAL;
+        } else if (width.isAtLeast(WidthClass.EXPANDED) && !shortWindow) {
+            header = HeaderDensity.FULL;
+        } else {
+            header = HeaderDensity.CONDENSED;
+        }
         return new TrafficScreenLayout(panels, PANELS, listAndInspector, listSplit, header);
     }
 }

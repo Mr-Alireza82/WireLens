@@ -1,7 +1,7 @@
 package io.github.mralireza82.wirelens.adapter.gui.javafx.view;
 
 import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Formats;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.TrafficEntry;
+import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficEntry;
 import io.github.mralireza82.wirelens.inspection.application.render.PayloadRenderer;
 import io.github.mralireza82.wirelens.inspection.application.render.RenderSettings;
 import io.github.mralireza82.wirelens.relay.domain.traffic.Direction;

@@ -35,7 +35,7 @@ class TrafficScreenLayoutTest {
         TrafficScreenLayout portraitPos = at(360, 640);
         assertThat(portraitPos.panels()).isEqualTo(Arrangement.ONE_AT_A_TIME);
         assertThat(portraitPos.listAndInspector()).isEqualTo(Arrangement.STACKED);
-        assertThat(portraitPos.header()).isEqualTo(HeaderDensity.CONDENSED);
+        assertThat(portraitPos.header()).isEqualTo(HeaderDensity.MINIMAL);
     }
 
     @Test

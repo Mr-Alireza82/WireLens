@@ -36,6 +36,7 @@ final class HeaderView extends VBox {
     private final Button startStop = new Button();
     private final Label subtitle = new Label("TCP relay & traffic inspector");
     private final HBox tiles;
+    private javafx.scene.Node identity;
 
     HeaderView(MainViewModel model, Runnable openCapture, Runnable exportAll, Runnable showAbout) {
         this.model = model;
@@ -56,6 +57,8 @@ final class HeaderView extends VBox {
         title.getStyleClass().add("app-title");
         subtitle.getStyleClass().add("app-subtitle");
         VBox identity = new VBox(-2, title, subtitle);
+        title.setMinWidth(Label.USE_PREF_SIZE);
+        this.identity = identity;
 
         statusPill.getStyleClass().add("status-pill");
         statusPill.setMinWidth(Label.USE_PREF_SIZE);
@@ -218,13 +221,24 @@ final class HeaderView extends VBox {
         return icon;
     }
 
-    /** FULL shows the route and the statistics tiles; CONDENSED keeps only the title row essentials. */
+    /**
+     * FULL shows the route and the statistics tiles; CONDENSED keeps only the title row; MINIMAL also drops the
+     * app name (the window title still shows it) and the Start/Stop label, so nothing is cut off on a phone.
+     */
     void applyDensity(TrafficScreenLayout.HeaderDensity density) {
         boolean full = density == TrafficScreenLayout.HeaderDensity.FULL;
+        boolean minimal = density == TrafficScreenLayout.HeaderDensity.MINIMAL;
         for (javafx.scene.Node node : new javafx.scene.Node[] {tiles, route, subtitle}) {
-            node.setVisible(full);
-            node.setManaged(full);
+            show(node, full);
         }
+        show(identity, !minimal);
+        startStop.setContentDisplay(minimal ? javafx.scene.control.ContentDisplay.GRAPHIC_ONLY
+                : javafx.scene.control.ContentDisplay.LEFT);
+    }
+
+    private static void show(javafx.scene.Node node, boolean visible) {
+        node.setVisible(visible);
+        node.setManaged(visible);
     }
 
 }

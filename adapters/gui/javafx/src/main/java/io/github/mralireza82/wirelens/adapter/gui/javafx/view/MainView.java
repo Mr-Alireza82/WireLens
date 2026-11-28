@@ -137,6 +137,7 @@ public final class MainView extends StackPane {
         formats.setHeaderText("Export both panels, merged in time order");
         formats.setContentText("Format:");
         formats.initOwner(window.get());
+        AppIcon.decorate(formats);
         formats.showAndWait().ifPresent(exporter -> {
             FileChooser chooser = new FileChooser();
             chooser.setTitle("Export everything");
@@ -153,6 +154,7 @@ public final class MainView extends StackPane {
     public void showAbout() {
         Alert about = new Alert(Alert.AlertType.INFORMATION, null, ButtonType.OK);
         about.initOwner(window.get());
+        AppIcon.decorate(about);
         about.setTitle("About WireLens");
         about.setHeaderText("WireLens 1.0 · TCP relay & traffic inspector");
         about.setContentText("""

@@ -3,7 +3,7 @@ package io.github.mralireza82.wirelens.adapter.gui.javafx.view;
 import atlantafx.base.controls.Spacer;
 import atlantafx.base.theme.Styles;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Formats;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.ComposerMode;
+import io.github.mralireza82.wirelens.presentation.traffic.state.ComposerMode;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.EndpointInput;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.TrafficPanelViewModel;
 import io.github.mralireza82.wirelens.inspection.application.render.PayloadRenderer;
@@ -182,6 +182,7 @@ final class HoldQueueView extends VBox {
         if (owner != null) {
             dialog.initOwner(owner);
         }
+        AppIcon.decorate(dialog);
         dialog.setTitle(title);
         dialog.setHeaderText(header);
         ButtonType ok = new ButtonType(okText, ButtonBar.ButtonData.OK_DONE);

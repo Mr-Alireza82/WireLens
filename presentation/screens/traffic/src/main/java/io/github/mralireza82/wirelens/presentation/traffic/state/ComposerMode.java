@@ -1,4 +1,4 @@
-package io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel;
+package io.github.mralireza82.wirelens.presentation.traffic.state;
 
 /** How the send box reads what the user types. */
 public enum ComposerMode {

@@ -5,13 +5,13 @@ import atlantafx.base.controls.Spacer;
 import atlantafx.base.theme.Styles;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Clipboards;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.util.Formats;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.ComposerMode;
+import io.github.mralireza82.wirelens.presentation.traffic.state.ComposerMode;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.EndpointInput;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.MainViewModel;
 import io.github.mralireza82.wirelens.presentation.layout.Arrangement;
 import io.github.mralireza82.wirelens.presentation.layout.Split;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.SortOrder;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.TrafficEntry;
+import io.github.mralireza82.wirelens.presentation.traffic.state.SortOrder;
+import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficEntry;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.TrafficPanelViewModel;
 import io.github.mralireza82.wirelens.inspection.application.port.out.CaptureExporter;
 import io.github.mralireza82.wirelens.inspection.application.render.PayloadRenderer;
@@ -692,6 +692,12 @@ public final class TrafficPanelView extends VBox {
             second.setMinHeight(split.secondMinDp());
         }
         body.setDividerPositions(split.firstFraction());
+    }
+
+
+    /** The list/inspector splitter (for the layout contract test). */
+    SplitPane body() {
+        return body;
     }
 
 }

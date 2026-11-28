@@ -20,8 +20,12 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build and test
+      - name: Build and test (Windows)
+        if: runner.os == 'Windows'
         run: ./gradlew build --stacktrace
+      - name: Build and test (Linux, virtual display for the JavaFX layout tests)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./gradlew build --stacktrace
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4

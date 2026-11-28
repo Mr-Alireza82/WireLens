@@ -102,7 +102,7 @@ public final class DesktopModule {
     @Provides
     @Singleton
     static SettingsRepository settings(LaunchOptions options) {
-        return options.settingsOverride().orElseGet(SqliteSettingsRepository::forCurrentUser);
+        return options.settingsOverride().orElseGet(() -> new SqliteSettingsRepository(options.database()));
     }
 
     @Provides

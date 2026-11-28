@@ -1,4 +1,4 @@
-package io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel;
+package io.github.mralireza82.wirelens.presentation.traffic.state;
 
 import io.github.mralireza82.wirelens.relay.domain.traffic.Direction;
 import io.github.mralireza82.wirelens.relay.domain.traffic.TrafficEvent;

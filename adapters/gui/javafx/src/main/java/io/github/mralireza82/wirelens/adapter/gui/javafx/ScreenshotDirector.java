@@ -1,7 +1,9 @@
 package io.github.mralireza82.wirelens.adapter.gui.javafx;
 
+import io.github.mralireza82.wirelens.presentation.traffic.state.ComposerMode;
+
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.MainViewModel;
-import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.TrafficEntry;
+import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficEntry;
 import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.TrafficPanelViewModel;
 import io.github.mralireza82.wirelens.relay.domain.traffic.TrafficEvent;
 import javafx.animation.PauseTransition;
@@ -81,7 +83,7 @@ final class ScreenshotDirector {
             select(model.destination(), 1);
         });
         steps.add(() -> {
-            model.source().composerMode().set(io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.ComposerMode.TEXT);
+            model.source().composerMode().set(io.github.mralireza82.wirelens.presentation.traffic.state.ComposerMode.TEXT);
             model.source().composerInput().set("HELLO FROM WIRELENS\\r\\n");
             model.source().send();
         });

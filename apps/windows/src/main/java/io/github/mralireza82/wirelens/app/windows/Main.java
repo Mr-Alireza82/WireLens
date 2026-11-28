@@ -5,6 +5,7 @@ import io.github.mralireza82.wirelens.di.dagger.DesktopComponent;
 import io.github.mralireza82.wirelens.di.dagger.LaunchOptions;
 import io.github.mralireza82.wirelens.relay.application.proxy.ProxyService;
 
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
 
@@ -22,13 +23,14 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-        Logging.configure();
+        Path data = AppDirectories.dataDirectory();
+        Logging.configure(data);
         boolean stress = Arrays.asList(args).contains("--stress");
         boolean demo = stress || Arrays.asList(args).contains("--demo");
 
         DemoTraffic demoTraffic = demo ? DemoTraffic.prepare() : null;
         DesktopComponent app = DesktopComponent.create(
-                new LaunchOptions(demoTraffic == null ? Optional.empty() : Optional.of(demoTraffic.settings())));
+                new LaunchOptions(data, demoTraffic == null ? Optional.empty() : Optional.of(demoTraffic.settings())));
         ProxyService proxy = app.proxy();
         if (demoTraffic != null) {
             WireLensApplication.whenReady(() -> demoTraffic.runAfterStartup(proxy, stress));

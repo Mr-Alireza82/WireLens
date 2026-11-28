@@ -1,5 +1,11 @@
 package io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel;
 
+import io.github.mralireza82.wirelens.presentation.traffic.state.ComposerMode;
+import io.github.mralireza82.wirelens.presentation.traffic.state.ConnectionSummary;
+import io.github.mralireza82.wirelens.presentation.traffic.state.Notifier;
+import io.github.mralireza82.wirelens.presentation.traffic.state.SortOrder;
+import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficEntry;
+
 import io.github.mralireza82.wirelens.inspection.application.filter.TrafficFilter;
 import io.github.mralireza82.wirelens.relay.application.port.in.ConnectionCommands;
 import io.github.mralireza82.wirelens.relay.application.port.in.HoldCommands;

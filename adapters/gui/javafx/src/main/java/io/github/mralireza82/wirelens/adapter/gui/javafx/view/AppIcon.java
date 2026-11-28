@@ -27,7 +27,36 @@ public final class AppIcon {
     }
 
     public static List<Image> images() {
-        return List.of(draw(16), draw(24), draw(32), draw(48), draw(64), draw(128), draw(256));
+        // Windows only accepts decoded images as window icons (a snapshot WritableImage is silently ignored), so each
+        // drawing is round-tripped through PNG.
+        return java.util.stream.IntStream.of(16, 20, 24, 32, 40, 48, 64, 128, 256)
+                .mapToObj(size -> decoded(draw(size))).toList();
+    }
+
+    private static Image decoded(Image drawn) {
+        int width = (int) drawn.getWidth();
+        int height = (int) drawn.getHeight();
+        java.awt.image.BufferedImage buffered = new java.awt.image.BufferedImage(width, height,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                buffered.setRGB(x, y, drawn.getPixelReader().getArgb(x, y));
+            }
+        }
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        try {
+            javax.imageio.ImageIO.write(buffered, "png", png);
+        } catch (java.io.IOException e) {
+            return drawn;
+        }
+        return new Image(new java.io.ByteArrayInputStream(png.toByteArray()));
+    }
+
+    /** Gives a dialog the WireLens icon in its title bar and taskbar entry (dialogs do not inherit it). */
+    public static void decorate(javafx.scene.control.Dialog<?> dialog) {
+        if (dialog.getDialogPane().getScene().getWindow() instanceof javafx.stage.Stage stage) {
+            stage.getIcons().setAll(images());
+        }
     }
 
     public static Image draw(int size) {

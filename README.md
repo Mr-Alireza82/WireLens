@@ -90,14 +90,27 @@ cd WireLens
 On Windows, use `gradlew.bat` in place of `./gradlew`. The entry point is
 [`apps/windows/.../Main.java`](apps/windows/src/main/java/io/github/mralireza82/wirelens/app/windows/Main.java).
 
-### Build a runnable distribution
+### Download and run (Windows)
 
-```bash
-./gradlew :apps:windows:installDist
-apps\windows\build\install\wirelens\bin\wirelens.bat
+Download `WireLens-<version>-windows-x64-portable.zip`, unzip it anywhere (a USB stick works) and run
+`WireLens\WireLens.exe`. Nothing has to be installed: Java, JavaFX and the SQLite driver are inside the folder.
+
+### Build the portable app yourself
+
+```powershell
+.\gradlew.bat :apps:windows:packagePortable        # release
+.\gradlew.bat :apps:windows:packagePortableDebug   # same app plus a console window with the log
 ```
 
-`./gradlew :apps:windows:distZip` creates a zip of the same files that you can share.
+| Output | What it is |
+|---|---|
+| `apps\windows\build\dist\portable\release\WireLens\WireLens.exe` | The app, ready to run |
+| `apps\windows\build\dist\WireLens-<version>-windows-x64-portable.zip` | That folder zipped, for sharing |
+| `apps\windows\build\dist\portable\debug\...` and `...-portable-debug.zip` | Debug variant (console window, detailed log) |
+
+The bundled Java runtime comes from the JDK that runs Gradle; choose another with
+`-PpackagingJdk=D:\jvm\jdk-21_windows-x64_bin`. Packaging uses `jpackage` from the JDK, so no extra tools
+are needed for the portable app (an `.msi` installer would additionally need the WiX Toolset).
 
 ## Using WireLens
 
@@ -183,8 +196,10 @@ filter button limits the list to chosen event kinds.
 * Captures: `*.jsonl`. There is one event per line and payloads are stored as hex. The format is
   documented in [`JsonLinesCapture`](adapters/storage/file/src/main/java/io/github/mralireza82/wirelens/adapter/storage/file/JsonLinesCapture.java)
   and is easy to process with `jq`.
-* Logs: `~/.wirelens/logs/wirelens-0.log` (rotating).
-* Settings (addresses, selectors, theme): an SQLite database, `~/.wirelens/wirelens.db`.
+* Logs: `%LOCALAPPDATA%\WireLens\logs\wirelens-0.log` (rotating).
+* Settings (addresses, selectors, theme): an SQLite database, `%LOCALAPPDATA%\WireLens\wirelens.db`.
+  Several copies of WireLens can run at once and share it safely (WAL mode, short transactions, and each
+  copy writes only the settings it changed).
 
 ## Architecture
 

@@ -1,6 +1,6 @@
 package io.github.mralireza82.wirelens.adapter.gui.javafx.view;
 
-import io.github.mralireza82.wirelens.adapter.gui.javafx.viewmodel.Notifier;
+import io.github.mralireza82.wirelens.presentation.traffic.state.Notifier;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
 import javafx.animation.SequentialTransition;
