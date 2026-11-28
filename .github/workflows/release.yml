@@ -1,0 +1,33 @@
+name: Release
+
+# Push a tag like v1.0.0 to build the portable Windows app and attach it to a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test
+        run: ./gradlew build --stacktrace
+      - name: Portable zips (release and debug)
+        run: ./gradlew :apps:windows:packagePortable :apps:windows:packagePortableDebug --stacktrace
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem apps/windows/build/dist -Filter *.zip | ForEach-Object { $_.FullName }
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) { gh release upload $env:GITHUB_REF_NAME $files --clobber }
+          else { gh release create $env:GITHUB_REF_NAME $files --title "WireLens $($env:GITHUB_REF_NAME)" --notes-file .github/release-notes.md }
