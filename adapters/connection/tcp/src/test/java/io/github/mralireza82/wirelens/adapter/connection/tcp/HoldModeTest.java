@@ -70,7 +70,8 @@ class HoldModeTest {
         HeldMessage held = awaitHeld(1).getFirst();
         assertThat(ascii(held.payload())).isEqualTo("PING");
         assertThat(held.headingTo()).isEqualTo(Side.DESTINATION);
-        assertThat(echo.accepted).hasSize(1);
+        // the relay's connect can finish before the echo server's accept() returns, so wait for it
+        await(() -> echo.accepted.size() == 1);
         assertNothingArrives(client);
 
         assertThat(hold.forward(held.id())).isTrue();
