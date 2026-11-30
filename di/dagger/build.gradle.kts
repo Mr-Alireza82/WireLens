@@ -10,6 +10,7 @@ dependencies {
     api(libs.dagger)
     annotationProcessor(libs.dagger.compiler)
     implementation(project(":adapters:connection:tcp"))
+    implementation(project(":adapters:capture:windivert"))
     implementation(project(":adapters:storage:file"))
     implementation(project(":adapters:storage:sqlite"))
 }

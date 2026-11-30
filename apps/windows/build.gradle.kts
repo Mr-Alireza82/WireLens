@@ -5,7 +5,8 @@
 //   .\gradlew.bat :apps:windows:packagePortable          release: build\dist\WireLens-<version>-windows-x64-portable.zip
 //   .\gradlew.bat :apps:windows:packagePortableDebug     same app with a console window that shows the log
 //
-// The portable app bundles its own Java runtime, JavaFX and the SQLite driver: the target PC needs nothing installed.
+// The portable app bundles its own Java runtime, JavaFX, the SQLite driver and WinDivert (TCP handshakes in the
+// network log; LGPLv3, see src/packaging/windivert/NOTICE.txt): the target PC needs nothing installed.
 plugins {
     id("wirelens.java-conventions")
     application
@@ -32,7 +33,11 @@ application {
     applicationDefaultJvmArgs = listOf("-Xmx1g", "--enable-native-access=ALL-UNNAMED,javafx.graphics")
 }
 
+/** WinDivert, unmodified (LGPLv3): the packet-capture driver behind the TCP handshake lines of the network log. */
+val winDivertDir = layout.projectDirectory.dir("src/packaging/windivert")
+
 tasks.named<JavaExec>("run") {
+    systemProperty("wirelens.windivert", winDivertDir.asFile.absolutePath)
     systemProperties(System.getProperties().filterKeys { (it as String).startsWith("wirelens.") }
         .mapKeys { it.key as String })
 }
@@ -65,6 +70,10 @@ val prepareJpackageInput by tasks.registering(Sync::class) {
         from(configurations.runtimeClasspath) {
             include("javafx-*.jar")
         }
+    }
+    // jpackage copies the input folder into app\, so this ends up in app\windivert next to the jars.
+    into("windivert") {
+        from(winDivertDir)
     }
 }
 

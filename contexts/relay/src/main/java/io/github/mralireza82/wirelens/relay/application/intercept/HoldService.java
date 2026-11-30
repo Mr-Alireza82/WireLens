@@ -56,6 +56,7 @@ public final class HoldService implements TrafficGate, HoldCommands {
     private final Set<Side> holding = EnumSet.noneOf(Side.class);
     private final AtomicLong nextId = new AtomicLong();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final List<HoldListener> decisions = new CopyOnWriteArrayList<>();
 
     public HoldService(TrafficEventSink sink, OneShotSender oneShot, Clock clock) {
         this.sink = Objects.requireNonNull(sink, "sink");
@@ -80,6 +81,7 @@ public final class HoldService implements TrafficGate, HoldCommands {
         } finally {
             lock.unlock();
         }
+        decisions.forEach(l -> l.held(entry.message()));
         changed();
         try {
             return entry.decision().get();
@@ -94,7 +96,7 @@ public final class HoldService implements TrafficGate, HoldCommands {
     @Override
     public void release(ConnectionId connection) {
         List<Pending> released = removeAll(p -> p.message().connection().equals(connection));
-        released.forEach(p -> p.decision().complete(new HoldDecision.Drop()));
+        released.forEach(this::completeDrop);
         if (!released.isEmpty()) {
             changed();
         }
@@ -146,10 +148,15 @@ public final class HoldService implements TrafficGate, HoldCommands {
         listeners.add(Objects.requireNonNull(listener, "listener"));
     }
 
+    /** Reports each hold, forward and drop (e.g. to the network log). */
+    public void addListener(HoldListener listener) {
+        decisions.add(Objects.requireNonNull(listener, "listener"));
+    }
+
     @Override
     public boolean forward(HoldId id) {
         return remove(id).map(p -> {
-            p.decision().complete(HoldDecision.pass(p.message().payload()));
+            completeForward(p);
             changed();
             return true;
         }).orElse(false);
@@ -161,6 +168,7 @@ public final class HoldService implements TrafficGate, HoldCommands {
         return remove(id).map(p -> {
             boolean changedBytes = !replacement.equals(p.message().payload());
             p.decision().complete(new HoldDecision.Forward(replacement, changedBytes));
+            decisions.forEach(l -> l.forwarded(p.message(), replacement, changedBytes));
             if (changedBytes) {
                 notice(p.message(), "Forwarded " + id + " edited: " + p.message().payload().size() + " B → "
                         + replacement.size() + " B");
@@ -173,7 +181,7 @@ public final class HoldService implements TrafficGate, HoldCommands {
     @Override
     public boolean drop(HoldId id) {
         return remove(id).map(p -> {
-            p.decision().complete(new HoldDecision.Drop());
+            completeDrop(p);
             notice(p.message(), "Dropped " + id + " (" + p.message().payload().size() + " B from the "
                     + peer(p.message().receivedOn()) + " of " + p.message().connection() + ")");
             changed();
@@ -184,7 +192,7 @@ public final class HoldService implements TrafficGate, HoldCommands {
     @Override
     public int forwardAll(Side receivedOn) {
         List<Pending> all = removeAll(p -> p.message().receivedOn() == receivedOn);
-        all.forEach(p -> p.decision().complete(HoldDecision.pass(p.message().payload())));
+        all.forEach(this::completeForward);
         if (!all.isEmpty()) {
             changed();
         }
@@ -194,7 +202,7 @@ public final class HoldService implements TrafficGate, HoldCommands {
     @Override
     public int dropAll(Side receivedOn) {
         List<Pending> all = removeAll(p -> p.message().receivedOn() == receivedOn);
-        all.forEach(p -> p.decision().complete(new HoldDecision.Drop()));
+        all.forEach(this::completeDrop);
         if (!all.isEmpty()) {
             sink.publish(new TrafficEvent.Notice(clock.instant(), receivedOn,
                     "Dropped " + all.size() + " held message" + (all.size() == 1 ? "" : "s")));
@@ -257,6 +265,16 @@ public final class HoldService implements TrafficGate, HoldCommands {
             lock.unlock();
         }
         return removed;
+    }
+
+    private void completeForward(Pending p) {
+        p.decision().complete(HoldDecision.pass(p.message().payload()));
+        decisions.forEach(l -> l.forwarded(p.message(), p.message().payload(), false));
+    }
+
+    private void completeDrop(Pending p) {
+        p.decision().complete(new HoldDecision.Drop());
+        decisions.forEach(l -> l.dropped(p.message()));
     }
 
     private void changed() {

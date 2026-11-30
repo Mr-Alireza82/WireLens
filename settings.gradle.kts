@@ -34,6 +34,7 @@ include(
     // adapters, grouped by technology (a technology may serve several platforms)
     ":adapters:connection:tcp",
     ":adapters:connection:udp",
+    ":adapters:capture:windivert",
     ":adapters:gui:javafx",
     ":adapters:storage:file",
     ":adapters:storage:sqlite",

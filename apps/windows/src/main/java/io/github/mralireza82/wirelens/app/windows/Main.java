@@ -5,6 +5,7 @@ import io.github.mralireza82.wirelens.di.dagger.DesktopComponent;
 import io.github.mralireza82.wirelens.di.dagger.LaunchOptions;
 import io.github.mralireza82.wirelens.relay.application.proxy.ProxyService;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
@@ -30,7 +31,9 @@ public final class Main {
 
         DemoTraffic demoTraffic = demo ? DemoTraffic.prepare() : null;
         DesktopComponent app = DesktopComponent.create(
-                new LaunchOptions(data, demoTraffic == null ? Optional.empty() : Optional.of(demoTraffic.settings())));
+                new LaunchOptions(data, demoTraffic == null ? Optional.empty() : Optional.of(demoTraffic.settings()),
+                        winDivertFolder()));
+        app.networkLog();
         ProxyService proxy = app.proxy();
         if (demoTraffic != null) {
             WireLensApplication.whenReady(() -> demoTraffic.runAfterStartup(proxy, stress));
@@ -43,5 +46,22 @@ public final class Main {
             }
             proxy.stop();
         }
+    }
+
+    /**
+     * Where WinDivert lives: {@code -Dwirelens.windivert} (set by {@code gradlew run}), else {@code app\windivert}
+     * inside the portable app. Empty when neither exists; the network log then explains that handshakes are off.
+     */
+    static Optional<Path> winDivertFolder() {
+        String configured = System.getProperty("wirelens.windivert");
+        if (configured != null && !configured.isBlank()) {
+            return Optional.of(Path.of(configured));
+        }
+        String launcher = System.getProperty("jpackage.app-path");
+        if (launcher == null) {
+            return Optional.empty();
+        }
+        Path folder = Path.of(launcher).toAbsolutePath().getParent().resolve("app").resolve("windivert");
+        return Files.isDirectory(folder) ? Optional.of(folder) : Optional.empty();
     }
 }

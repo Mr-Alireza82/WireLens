@@ -21,6 +21,7 @@ flowchart TB
     subgraph Adapters["adapters (by technology)"]
         fx[gui/javafx<br/>MVVM]
         tcp[connection/tcp<br/>TcpRelayEngine]
+        wd[capture/windivert<br/>WinDivertTap]
         file[storage/file<br/>JSON Lines · report · .bin]
         sql[storage/sqlite<br/>settings]
     end
@@ -36,11 +37,12 @@ flowchart TB
         kernel[kernel]
         tokens[design-tokens]
     end
-    win --> dagger --> fx & tcp & file & sql
+    win --> dagger --> fx & tcp & wd & file & sql
     fx --> screen & tokens
     sql --> screen
     screen --> layout & insp
     tcp --> relay
+    wd --> relay
     file --> insp
     insp --> relay --> kernel
 ```
@@ -112,7 +114,8 @@ numbers, hex dump, raw hex) is a pure function of `Payload` plus the view's `Ren
 | `RelayEngine` / `RunningRelay` | outbound | `TcpRelayEngine` / `TcpRelay` |
 | `TrafficGate` (asked before each chunk is forwarded) | outbound, implemented by the core | `HoldService` (or `TrafficGate.OPEN`) |
 | `OneShotSender` (send a copy, collect the reply) | outbound | `TcpOneShotSender` |
-| `TrafficEventSink` | outbound (Observer) | `TrafficStatistics`, `FxEventBridge`, composed by `CompositeEventSink` |
+| `TrafficEventSink` | outbound (Observer) | `TrafficStatistics`, `FxEventBridge`, `NetworkLog`, composed by `CompositeEventSink` |
+| `PacketTap` (watch the relay's TCP control segments) | outbound | `WinDivertTap` (or `PacketTap.NONE`) |
 | `CaptureExporter` / `CaptureImporter` | outbound | `JsonLinesCapture`, `TextReportExporter` |
 | `PayloadFileWriter` | outbound | `RawPayloadWriter` |
 | `SettingsRepository` | outbound | `SqliteSettingsRepository` (or an in-memory one in demo mode) |
@@ -164,6 +167,23 @@ After a pump reads a chunk and publishes it as received, it calls `TrafficGate.a
 * When a connection ends, the relay calls `TrafficGate.release(id)`, which completes anything still held
   for it with `Drop`, so no thread is ever left waiting on a dead connection. Turning Hold off forwards
   whatever is waiting.
+
+### Network log
+
+`NetworkLog` (in `contexts/relay`, application layer) turns what happens on the wire into one line each on the
+logger `io.github.mralireza82.wirelens.network`. It is an Observer three times over: a `TrafficEventSink` for
+connections and data, a `HoldListener` for hold decisions, and a `ProxyService` status listener that opens a
+`PacketTap` capture while the relay runs and closes it when the relay stops or its address changes.
+
+* Connection lines (opened, failed, closed) and TCP segments are INFO, so the log file keeps them. Data events
+  and hold decisions are DEBUG, shown by the debug build's console. Payload bytes are never logged.
+* `WinDivertTap` (`adapters/capture/windivert`) loads the unmodified WinDivert DLL through JNA and opens a
+  **sniff-only** handle (`SNIFF | RECV_ONLY`): packets are copied, never held or changed, so the relay behaves
+  the same with or without it. The filter keeps only SYN, FIN, RST and pure ACK segments on the listen port
+  and to or from the destination, so data packets never cross into Java. `TcpPacketParser` reads the IPv4 or
+  IPv6 and TCP headers from a 128-byte snapshot.
+* Loading a packet driver needs administrator rights on Windows. Without them `WinDivertTap.open` throws an
+  `IOException` with advice, `NetworkLog` writes it once, and everything else carries on.
 
 ## 5. Threading model
 

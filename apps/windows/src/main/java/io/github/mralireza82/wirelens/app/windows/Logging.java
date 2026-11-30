@@ -1,22 +1,34 @@
 package io.github.mralireza82.wirelens.app.windows;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.logging.ConsoleHandler;
 import java.util.logging.FileHandler;
+import java.util.logging.Formatter;
 import java.util.logging.Level;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
 
 /**
  * Routes {@link System.Logger} output (backed by java.util.logging) to a rotating file in
- * {@code <data directory>/logs} and warnings to the console. No logging library needed. Several copies of the app
- * may run at once: java.util.logging locks each log file and a second copy writes to its own numbered file.
+ * {@code <data directory>/logs} and to the console. No logging library needed. Several copies of the app may run at
+ * once: java.util.logging locks each log file and a second copy writes to its own numbered file.
+ *
+ * <p>The console is a <b>network-layer log</b>: it shows the network logger ({@code NetworkLog}) down to the
+ * console level, in a compact {@code time  message} form, and everything else only from WARNING up. The debug build
+ * sets {@code -Dwirelens.logLevel=FINE}, which adds each data event and hold decision; the release build keeps the
+ * console at WARNING. The file always records INFO and up: connections, handshakes and problems.
  */
 final class Logging {
     /** Held strongly: java.util.logging forgets the level of a logger nobody references. */
     private static final Logger WIRELENS = Logger.getLogger("io.github.mralireza82.wirelens");
+    private static final String NETWORK = "io.github.mralireza82.wirelens.network";
 
     private Logging() {
     }
@@ -32,6 +44,9 @@ final class Logging {
         Level consoleLevel = Level.parse(System.getProperty("wirelens.logLevel", "WARNING"));
         ConsoleHandler console = new ConsoleHandler();
         console.setLevel(consoleLevel);
+        console.setFilter(record -> isNetwork(record)
+                || record.getLevel().intValue() >= Math.max(Level.WARNING.intValue(), consoleLevel.intValue()));
+        console.setFormatter(new ConsoleFormat());
         root.addHandler(console);
         try {
             Path folder = dataDirectory.resolve("logs");
@@ -47,5 +62,30 @@ final class Logging {
         // Detailed levels apply to WireLens' own loggers only, not to JavaFX internals.
         WIRELENS.setLevel(
                 consoleLevel.intValue() < Level.INFO.intValue() ? consoleLevel : Level.INFO);
+    }
+
+    private static boolean isNetwork(LogRecord record) {
+        return NETWORK.equals(record.getLoggerName());
+    }
+
+    /** {@code 17:03:12.481  #3 opened ...} for network lines; level and logger for anything else. */
+    private static final class ConsoleFormat extends Formatter {
+        private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
+
+        @Override
+        public String format(LogRecord record) {
+            String time = TIME.format(record.getInstant().atZone(ZoneId.systemDefault()));
+            StringBuilder line = new StringBuilder(time).append("  ");
+            if (!isNetwork(record)) {
+                line.append(record.getLevel().getName()).append(" [").append(record.getLoggerName()).append("] ");
+            }
+            line.append(formatMessage(record)).append(System.lineSeparator());
+            if (record.getThrown() != null) {
+                StringWriter trace = new StringWriter();
+                record.getThrown().printStackTrace(new PrintWriter(trace));
+                line.append(trace);
+            }
+            return line.toString();
+        }
     }
 }

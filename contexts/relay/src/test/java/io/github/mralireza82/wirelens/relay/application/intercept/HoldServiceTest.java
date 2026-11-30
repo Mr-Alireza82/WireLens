@@ -91,4 +91,48 @@ class HoldServiceTest {
         hold.setHolding(Side.SOURCE, false);
         assertThat(events).hasSize(2).allMatch(e -> e instanceof TrafficEvent.Notice n && n.side() == Side.SOURCE);
     }
+
+    @Test
+    void reportsEachHoldAndDecisionToListeners() throws Exception {
+        List<String> seen = new CopyOnWriteArrayList<>();
+        hold.addListener(new HoldListener() {
+            @Override
+            public void held(io.github.mralireza82.wirelens.relay.domain.intercept.HeldMessage message) {
+                seen.add("held " + message.id());
+            }
+
+            @Override
+            public void forwarded(io.github.mralireza82.wirelens.relay.domain.intercept.HeldMessage message,
+                                  Payload sent, boolean edited) {
+                seen.add((edited ? "edited " : "forwarded ") + message.id() + " " + sent.size());
+            }
+
+            @Override
+            public void dropped(io.github.mralireza82.wirelens.relay.domain.intercept.HeldMessage message) {
+                seen.add("dropped " + message.id());
+            }
+        });
+        hold.setHolding(Side.SOURCE, true);
+        for (int i = 1; i <= 3; i++) {
+            CompletableFuture.runAsync(() -> {
+                try {
+                    hold.admit(CLIENT, BYTES);
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            while (hold.held().size() < 1) {
+                Thread.sleep(5);
+            }
+            var id = hold.held().getFirst().id();
+            switch (i) {
+                case 1 -> hold.forward(id);
+                case 2 -> hold.forwardEdited(id, Payload.copyOf(new byte[] {1, 2, 3}));
+                default -> hold.drop(id);
+            }
+        }
+
+        assertThat(seen).containsExactly("held H1", "forwarded H1 2", "held H2", "edited H2 3", "held H3",
+                "dropped H3");
+    }
 }

@@ -10,6 +10,7 @@ assertj = "3.26.3"
 dagger = "2.56.2"
 sqlite-jdbc = "3.47.1.0"
 archunit = "1.4.1"
+jna = "5.15.0"
 
 [libraries]
 base-conversion = { module = "com.github.Mr-Alireza82:Base-Conversion", version.ref = "base-conversion" }
@@ -24,6 +25,7 @@ dagger = { module = "com.google.dagger:dagger", version.ref = "dagger" }
 dagger-compiler = { module = "com.google.dagger:dagger-compiler", version.ref = "dagger" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 archunit = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 
 [plugins]
 javafx = { id = "org.openjfx.javafxplugin", version.ref = "openjfx-gradle-plugin" }

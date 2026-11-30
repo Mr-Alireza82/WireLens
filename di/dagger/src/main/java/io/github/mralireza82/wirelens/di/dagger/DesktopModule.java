@@ -2,6 +2,7 @@ package io.github.mralireza82.wirelens.di.dagger;
 
 import dagger.Module;
 import dagger.Provides;
+import io.github.mralireza82.wirelens.adapter.capture.windivert.WinDivertTap;
 import io.github.mralireza82.wirelens.adapter.connection.tcp.TcpOneShotSender;
 import io.github.mralireza82.wirelens.adapter.connection.tcp.TcpRelayEngine;
 import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficScreenDependencies;
@@ -17,7 +18,9 @@ import io.github.mralireza82.wirelens.inspection.application.statistics.TrafficS
 import io.github.mralireza82.wirelens.presentation.traffic.settings.SettingsRepository;
 import io.github.mralireza82.wirelens.relay.application.event.CompositeEventSink;
 import io.github.mralireza82.wirelens.relay.application.intercept.HoldService;
+import io.github.mralireza82.wirelens.relay.application.netlog.NetworkLog;
 import io.github.mralireza82.wirelens.relay.application.port.out.OneShotSender;
+import io.github.mralireza82.wirelens.relay.application.port.out.PacketTap;
 import io.github.mralireza82.wirelens.relay.application.port.out.RelayEngine;
 import io.github.mralireza82.wirelens.relay.application.proxy.ProxyService;
 
@@ -76,6 +79,24 @@ public final class DesktopModule {
     @Singleton
     static ProxyService proxy(RelayEngine engine, CompositeEventSink events, Clock clock) {
         return new ProxyService(engine, events, clock);
+    }
+
+    @Provides
+    @Singleton
+    static PacketTap packetTap(LaunchOptions options, Clock clock) {
+        return options.packetCapture().<PacketTap>map(folder -> new WinDivertTap(folder, clock))
+                .orElse(PacketTap.NONE);
+    }
+
+    /** The network-layer log: connections, events and holds, plus TCP handshakes when packet capture works. */
+    @Provides
+    @Singleton
+    static NetworkLog networkLog(PacketTap tap, CompositeEventSink events, HoldService hold, ProxyService proxy) {
+        NetworkLog log = new NetworkLog(tap);
+        events.add(log);
+        hold.addListener(log);
+        proxy.onStatusChanged(log::onStatus);
+        return log;
     }
 
     @Provides

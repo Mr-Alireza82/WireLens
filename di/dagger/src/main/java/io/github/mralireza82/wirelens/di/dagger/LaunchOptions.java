@@ -11,11 +11,20 @@ import java.util.Optional;
  *
  * @param dataDirectory    where this platform keeps the database and logs (on Windows {@code %LOCALAPPDATA%\WireLens})
  * @param settingsOverride settings to use instead of the database (demo mode keeps nothing on disk)
+ * @param packetCapture    the folder holding the WinDivert driver, when this build ships it; without it the network
+ *                         log shows connections but not TCP handshakes
  */
-public record LaunchOptions(Path dataDirectory, Optional<SettingsRepository> settingsOverride) {
+public record LaunchOptions(Path dataDirectory, Optional<SettingsRepository> settingsOverride,
+                            Optional<Path> packetCapture) {
     public LaunchOptions {
         Objects.requireNonNull(dataDirectory, "dataDirectory");
         Objects.requireNonNull(settingsOverride, "settingsOverride");
+        Objects.requireNonNull(packetCapture, "packetCapture");
+    }
+
+    /** Options without packet capture. */
+    public LaunchOptions(Path dataDirectory, Optional<SettingsRepository> settingsOverride) {
+        this(dataDirectory, settingsOverride, Optional.empty());
     }
 
     public Path database() {

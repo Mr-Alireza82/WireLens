@@ -1,0 +1,13 @@
+WinDivert 2.2.2 (x64)
+https://reqrypt.org/windivert.html  ·  https://github.com/basil00/WinDivert
+
+WireLens uses WinDivert, unmodified, to watch TCP handshakes (SYN, SYN-ACK, ACK, FIN, RST) for its
+network log. WinDivert only copies packets for WireLens to read (sniff mode); it never changes, blocks or
+injects traffic.
+
+WinDivert.dll and WinDivert64.sys are the official, signed release binaries. WinDivert is
+dual-licensed under the GNU Lesser General Public License version 3 (LGPLv3) or the GNU General Public
+License version 2; WireLens uses it under the LGPLv3. The full license text is in LICENSE.txt next to
+this file. You may replace WinDivert.dll and WinDivert64.sys with your own build of WinDivert 2.x.
+
+Copyright (C) Basil Ferdinand and contributors.

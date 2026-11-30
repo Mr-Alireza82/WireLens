@@ -3,6 +3,7 @@ package io.github.mralireza82.wirelens.di.dagger;
 import dagger.BindsInstance;
 import dagger.Component;
 import io.github.mralireza82.wirelens.presentation.traffic.state.TrafficScreenDependencies;
+import io.github.mralireza82.wirelens.relay.application.netlog.NetworkLog;
 import io.github.mralireza82.wirelens.relay.application.proxy.ProxyService;
 
 import javax.inject.Singleton;
@@ -16,6 +17,9 @@ public interface DesktopComponent {
 
     /** The relay, for start-up extras (demo traffic) and a clean stop on exit. */
     ProxyService proxy();
+
+    /** The network-layer log; asking for it once at start-up attaches it to the relay. */
+    NetworkLog networkLog();
 
     static DesktopComponent create(LaunchOptions options) {
         return DaggerDesktopComponent.factory().create(options);
