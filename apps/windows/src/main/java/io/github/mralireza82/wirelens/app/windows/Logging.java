@@ -1,12 +1,18 @@
 package io.github.mralireza82.wirelens.app.windows;
 
+import com.sun.jna.Library;
+import com.sun.jna.Native;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.logging.ConsoleHandler;
 import java.util.logging.FileHandler;
 import java.util.logging.Formatter;
@@ -43,6 +49,13 @@ final class Logging {
         // -Dwirelens.logLevel=FINE (set by the debug build) shows everything in the console window.
         Level consoleLevel = Level.parse(System.getProperty("wirelens.logLevel", "WARNING"));
         ConsoleHandler console = new ConsoleHandler();
+        if (useUtf8Console()) {
+            try {
+                console.setEncoding(StandardCharsets.UTF_8.name());
+            } catch (UnsupportedEncodingException e) {
+                throw new IllegalStateException("UTF-8 is always available", e);
+            }
+        }
         console.setLevel(consoleLevel);
         console.setFilter(record -> isNetwork(record)
                 || record.getLevel().intValue() >= Math.max(Level.WARNING.intValue(), consoleLevel.intValue()));
@@ -62,6 +75,27 @@ final class Logging {
         // Detailed levels apply to WireLens' own loggers only, not to JavaFX internals.
         WIRELENS.setLevel(
                 consoleLevel.intValue() < Level.INFO.intValue() ? consoleLevel : Level.INFO);
+    }
+
+    /** Kernel32's code-page switch, enough to show → and · in the debug build's console window. */
+    private interface Kernel32 extends Library {
+        boolean SetConsoleOutputCP(int codePage);
+    }
+
+    /**
+     * A Windows console starts in an old code page (437, 1252...) that has no → or ·, so the network log would
+     * show "?" there. Switching the console to UTF-8 (65001) fixes it; elsewhere the platform encoding is kept.
+     */
+    private static boolean useUtf8Console() {
+        if (System.console() == null
+                || !System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows")) {
+            return false;
+        }
+        try {
+            return Native.load("kernel32", Kernel32.class).SetConsoleOutputCP(65001);
+        } catch (UnsatisfiedLinkError | RuntimeException e) {
+            return false;
+        }
     }
 
     private static boolean isNetwork(LogRecord record) {

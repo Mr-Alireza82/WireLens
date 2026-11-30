@@ -56,7 +56,7 @@ line-based text to raw binary frames.
 | **Live header** | Status, route, active / total / peak connections (click for the searchable list of open connections), bytes in each direction, received / sent totals, errors, uptime, and a one-minute throughput chart. |
 | **Strict address input** | IPv4 and IPv6 are checked on every keystroke with clear messages (`300 is out of range`, `'::' may appear only once`). Invalid endpoints cannot be submitted. |
 | **Made for heavy traffic** | Events are batched onto the UI thread at most 15 times a second. History is limited both by entry count and by bytes, and an overload is reported instead of crashing the app. |
-| **Network log** | A console log of the network layer, without the bytes: each connection opened (`source(ip:port) → proxy(ip:port) → destination(ip:port)`), each failure and close (who closed, duration, totals), an `event:` line for every message and hold decision, and the TCP handshake itself (SYN, SYN-ACK, ACK, FIN, RST), read with the bundled [WinDivert](https://reqrypt.org/windivert.html) driver. Handshakes need WireLens to run as administrator; WinDivert only watches and never changes traffic. |
+| **Network log** | A console log of the network layer, without the bytes: each connection opened (`source(ip:port) → proxy(ip:port) → destination(ip:port)`), each failure and close (who closed, duration, totals), an `event:` line for every message and hold decision, and the TCP handshake, FIN and RST, read from the relay's own sockets with no special rights. Run as administrator, the bundled [WinDivert](https://reqrypt.org/windivert.html) driver shows each real SYN, SYN-ACK and ACK packet instead; it only watches and never changes traffic. |
 | **Light and dark themes** | Uses AtlantaFX Primer, remembers your settings, and has keyboard shortcuts. |
 
 <details>
@@ -197,22 +197,29 @@ filter button limits the list to chosen event kinds.
 * Captures: `*.jsonl`. There is one event per line and payloads are stored as hex. The format is
   documented in [`JsonLinesCapture`](adapters/storage/file/src/main/java/io/github/mralireza82/wirelens/adapter/storage/file/JsonLinesCapture.java)
   and is easy to process with `jq`.
-* Logs: `%LOCALAPPDATA%\WireLens\logs\wirelens-0.log` (rotating). It records connections, handshakes and
-  problems. The debug build's console also shows every data event and hold decision:
+* Logs: `%LOCALAPPDATA%\WireLens\logs\wirelens-0.log` (rotating). It records connections, TCP handshakes
+  and problems. The debug build's console also shows every data event and hold decision:
 
   ```
-  17:03:12.480  tcp  source(10.0.0.5:51234) → proxy(10.0.0.2:9000)  SYN
-  17:03:12.480  tcp  proxy(10.0.0.2:9000) → source(10.0.0.5:51234)  SYN-ACK
-  17:03:12.481  tcp  source(10.0.0.5:51234) → proxy(10.0.0.2:9000)  ACK · handshake complete in 0.4 ms
+  17:03:12.480  tcp  handshake  source(10.0.0.5:51234) → proxy(10.0.0.2:9000) · SYN, SYN-ACK, ACK (accepted)
+  17:03:12.482  tcp  handshake  proxy(10.0.0.2:60001) → destination(10.0.0.9:8583) · SYN, SYN-ACK, ACK in 1.3 ms
   17:03:12.483  #3 opened  source(10.0.0.5:51234) → proxy(10.0.0.2:9000) → destination(10.0.0.9:8583)
   17:03:12.510  #3 event: source(10.0.0.5:51234) → destination(10.0.0.9:8583) 48 B
   17:03:12.511  #3 event: held H2 · source(10.0.0.5:51234) → destination(10.0.0.9:8583) 48 B
   17:03:12.530  #3 event: edited and forwarded H2 · source(10.0.0.5:51234) → destination(10.0.0.9:8583) 48 B → 52 B
+  17:03:14.588  tcp  FIN        source(10.0.0.5:51234) → proxy(10.0.0.2:9000)
   17:03:14.590  #3 closed by source after 2.1 s · 480 B in / 512 B out
   ```
 
-  The `tcp` lines come from WinDivert and appear only when WireLens runs as administrator (right-click
-  `WireLens.exe` → *Run as administrator*); otherwise the log says once why they are missing.
+  The `tcp` lines need no special rights: WireLens reads them from its own sockets (a finished connect is a
+  completed handshake, end of stream is a FIN, a reset is an RST). Run WireLens as administrator and the bundled
+  WinDivert driver shows every real packet instead, one per line:
+
+  ```
+  tcp  SYN        source(10.0.0.5:51234) → proxy(10.0.0.2:9000)
+  tcp  SYN-ACK    proxy(10.0.0.2:9000) → source(10.0.0.5:51234)
+  tcp  ACK        source(10.0.0.5:51234) → proxy(10.0.0.2:9000) · handshake complete in 0.4 ms
+  ```
 * Settings (addresses, selectors, theme): an SQLite database, `%LOCALAPPDATA%\WireLens\wirelens.db`.
   Several copies of WireLens can run at once and share it safely (WAL mode, short transactions, and each
   copy writes only the settings it changed).

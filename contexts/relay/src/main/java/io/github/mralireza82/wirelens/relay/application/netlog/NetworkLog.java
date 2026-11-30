@@ -31,16 +31,28 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@value #LOGGER} (the debug build's console shows it live).
  *
  * <pre>
- * tcp  source(10.0.0.5:51234) → proxy(10.0.0.2:9000)  SYN
- * tcp  proxy(10.0.0.2:9000) → source(10.0.0.5:51234)  SYN-ACK
- * tcp  source(10.0.0.5:51234) → proxy(10.0.0.2:9000)  ACK · handshake complete in 0.4 ms
+ * tcp  SYN        source(10.0.0.5:51234) → proxy(10.0.0.2:9000)
+ * tcp  SYN-ACK    proxy(10.0.0.2:9000) → source(10.0.0.5:51234)
+ * tcp  ACK        source(10.0.0.5:51234) → proxy(10.0.0.2:9000) · handshake complete in 0.4 ms
  * #3 opened  source(10.0.0.5:51234) → proxy(10.0.0.2:9000) → destination(10.0.0.9:8583)
  * #3 event: source(10.0.0.5:51234) → destination(10.0.0.9:8583) 48 B
  * #3 event: held H2 · source(10.0.0.5:51234) → destination(10.0.0.9:8583) 48 B
  * #3 closed by source after 2.1 s · 480 B in / 512 B out
  * </pre>
  *
- * Connections, failures and TCP segments are INFO; data events and hold decisions are FINE (DEBUG), so the
+ * The {@code tcp} lines have two sources. With packet capture (WinDivert, administrator rights) every SYN,
+ * SYN-ACK, ACK, FIN and RST is a real packet. Without it they are read from the relay's own sockets, which needs
+ * no rights: a finished {@code connect} is a completed handshake (timed from the client's arrival), an accepted
+ * client is one Windows already completed, end of stream is the peer's FIN, a half-close is ours, "connection
+ * reset" is an RST and "connection refused" is an RST answering our SYN:
+ *
+ * <pre>
+ * tcp  handshake  source(10.0.0.5:51234) → proxy(10.0.0.2:9000) · SYN, SYN-ACK, ACK (accepted)
+ * tcp  handshake  proxy(10.0.0.2:60001) → destination(10.0.0.9:8583) · SYN, SYN-ACK, ACK in 1.3 ms
+ * tcp  FIN        source(10.0.0.5:51234) → proxy(10.0.0.2:9000)
+ * </pre>
+ *
+ * Connections, failures and TCP lines are INFO; data events and hold decisions are FINE (DEBUG), so the
  * normal log file stays small while the debug console shows everything. Payload bytes are never logged.
  *
  * <p>Thread safety: called from relay threads, the capture thread and the UI; all state is in concurrent maps.
@@ -50,9 +62,10 @@ public final class NetworkLog implements TrafficEventSink, HoldListener {
     private static final int MAX_PENDING_HANDSHAKES = 10_000;
 
     /** The three ends of one relayed connection, filled in as its legs open. */
-    private record Route(Endpoint source, Endpoint proxy, Endpoint destination) {
-        Route withDestination(Endpoint endpoint) {
-            return new Route(source, proxy, endpoint);
+    private record Route(Instant arrivedAt, Endpoint source, Endpoint proxy, Endpoint outbound,
+                         Endpoint destination) {
+        Route withDestination(Endpoint local, Endpoint remote) {
+            return new Route(arrivedAt, source, proxy, local, remote);
         }
 
         String destinationText() {
@@ -75,6 +88,8 @@ public final class NetworkLog implements TrafficEventSink, HoldListener {
     private PacketTap.Capture capture;
     private PacketTap.Scope scope;
     private volatile PacketTap.Scope labels;
+    /** True while real packets are captured; otherwise the tcp lines are read from the sockets. */
+    private volatile boolean packets;
 
     public NetworkLog(PacketTap tap) {
         this(tap, System.getLogger(LOGGER));
@@ -103,14 +118,18 @@ public final class NetworkLog implements TrafficEventSink, HoldListener {
             }
             scope = wanted;
             labels = wanted;
+            packets = false;
             handshakes.clear();
             if (wanted == null) {
                 return;
             }
             try {
                 capture = tap.open(wanted, this::segment);
+                packets = true;
+                log.log(System.Logger.Level.INFO, "tcp  packet capture on: every SYN, SYN-ACK, ACK, FIN and RST");
             } catch (IOException | RuntimeException e) {
-                log.log(System.Logger.Level.INFO, "tcp  handshakes are not shown: " + e.getMessage());
+                log.log(System.Logger.Level.INFO, "tcp  packet capture off (" + e.getMessage()
+                        + "); handshake, FIN and RST lines come from the relay's sockets");
             }
         }
     }
@@ -129,7 +148,7 @@ public final class NetworkLog implements TrafficEventSink, HoldListener {
         boolean syn = s.has(TcpFlag.SYN);
         boolean ack = s.has(TcpFlag.ACK);
         boolean ending = s.has(TcpFlag.FIN) || s.has(TcpFlag.RST);
-        String route = "tcp  " + label(s.from(), s.to()) + " → " + label(s.to(), s.from()) + "  " + s.flagText();
+        String route = tcp(s.flagText(), label(s.from(), s.to()) + " → " + label(s.to(), s.from()));
         if (syn && !ack) {
             if (handshakes.size() >= MAX_PENDING_HANDSHAKES) {
                 handshakes.clear(); // half-open flood: forget rather than grow
@@ -179,7 +198,7 @@ public final class NetworkLog implements TrafficEventSink, HoldListener {
     @Override
     public void publish(TrafficEvent event) {
         switch (event) {
-            case TrafficEvent.ConnectionOpened opened -> opened(opened.link());
+            case TrafficEvent.ConnectionOpened opened -> opened(opened.timestamp(), opened.link());
             case TrafficEvent.ConnectionClosed closed -> closed(closed);
             case TrafficEvent.ConnectionFailed failed -> failed(failed);
             case TrafficEvent.DataTransferred data -> data(data);
@@ -188,13 +207,21 @@ public final class NetworkLog implements TrafficEventSink, HoldListener {
         }
     }
 
-    private void opened(Link link) {
+    private void opened(Instant at, Link link) {
         if (link.side() == Side.SOURCE) {
-            routes.put(link.id(), new Route(link.remote(), link.local(), null));
+            routes.put(link.id(), new Route(at, link.remote(), link.local(), null, null));
+            if (!packets) {
+                log.log(System.Logger.Level.INFO, tcp("handshake", "source(" + link.remote() + ") → proxy("
+                        + link.local() + ") · SYN, SYN-ACK, ACK (accepted)"));
+            }
             return;
         }
-        Route route = routes.computeIfPresent(link.id(), (id, r) -> r.withDestination(link.remote()));
+        Route route = routes.computeIfPresent(link.id(), (id, r) -> r.withDestination(link.local(), link.remote()));
         if (route != null) {
+            if (!packets) {
+                log.log(System.Logger.Level.INFO, tcp("handshake", "proxy(" + link.local() + ") → destination("
+                        + link.remote() + ") · SYN, SYN-ACK, ACK in " + millis(Duration.between(route.arrivedAt(), at))));
+            }
             log.log(System.Logger.Level.INFO, link.id() + " opened  source(" + route.source() + ") → proxy("
                     + route.proxy() + ") → " + route.destinationText());
         }
@@ -203,6 +230,9 @@ public final class NetworkLog implements TrafficEventSink, HoldListener {
     private void failed(TrafficEvent.ConnectionFailed failed) {
         String id = failed.connectionId().map(ConnectionId::toString).orElse("--");
         Route route = failed.connectionId().map(routes::get).orElse(null);
+        if (!packets) {
+            socketFailure(failed, route);
+        }
         String where;
         if (failed.stage() == FailureStage.CONNECT && route != null) {
             where = "source(" + route.source() + ") → proxy(" + route.proxy() + ") ✕ destination("
@@ -212,6 +242,21 @@ public final class NetworkLog implements TrafficEventSink, HoldListener {
                     + failed.remote().map(r -> peer(failed.side()) + "(" + r + ")").orElse("");
         }
         log.log(System.Logger.Level.INFO, id + " failed  " + where.strip() + ": " + failed.message());
+    }
+
+    /** What a socket error says about the wire: a refused connect or a reset is an RST, a timeout an unanswered SYN. */
+    private void socketFailure(TrafficEvent.ConnectionFailed failed, Route route) {
+        String message = failed.message().toLowerCase(Locale.ROOT);
+        String remote = failed.remote().map(r -> peer(failed.side()) + "(" + r + ")").orElse(peer(failed.side()));
+        Endpoint local = route == null ? null : failed.side() == Side.SOURCE ? route.proxy() : route.outbound();
+        String proxy = local == null ? "proxy" : "proxy(" + local + ")";
+        if (failed.stage() == FailureStage.CONNECT && message.contains("refused")) {
+            log.log(System.Logger.Level.INFO, tcp("RST", remote + " → proxy · answered our SYN (refused)"));
+        } else if (failed.stage() == FailureStage.CONNECT && message.contains("timed out")) {
+            log.log(System.Logger.Level.INFO, tcp("SYN", "proxy → " + remote + " · no answer (timed out)"));
+        } else if (message.contains("reset") || message.contains("aborted")) {
+            log.log(System.Logger.Level.INFO, tcp("RST", remote + " → " + proxy));
+        }
     }
 
     private void closed(TrafficEvent.ConnectionClosed closed) {
@@ -240,12 +285,16 @@ public final class NetworkLog implements TrafficEventSink, HoldListener {
         // relayed and edited outbound copies are not repeated: the inbound line and the hold line cover them
     }
 
+    /** End of stream: the peer's FIN arrived (inbound) or the relay passed it on with a half-close (outbound). */
     private void ended(TrafficEvent.StreamEnded ended) {
-        if (ended.direction() == Direction.INBOUND && log.isLoggable(System.Logger.Level.DEBUG)) {
-            Link link = ended.link();
-            log.log(System.Logger.Level.DEBUG, link.id() + " event: " + peer(link.side()) + "(" + link.remote()
-                    + ") finished sending (FIN)");
+        if (packets) {
+            return; // the captured FIN says it already
         }
+        Link link = ended.link();
+        String remote = peer(link.side()) + "(" + link.remote() + ")";
+        String proxy = "proxy(" + link.local() + ")";
+        log.log(System.Logger.Level.INFO, tcp("FIN", ended.direction() == Direction.INBOUND
+                ? remote + " → " + proxy : proxy + " → " + remote));
     }
 
     // ------------------------------------------------------------------ hold decisions
@@ -284,6 +333,11 @@ public final class NetworkLog implements TrafficEventSink, HoldListener {
         String source = "source(" + route.source() + ")";
         return receivedOn == Side.SOURCE ? source + " → " + route.destinationText()
                 : route.destinationText() + " → " + source;
+    }
+
+    /** {@code tcp  SYN-ACK    a → b}: the flags first, in a column, so a handshake reads top to bottom. */
+    private static String tcp(String flags, String route) {
+        return String.format(Locale.ROOT, "tcp  %-9s  %s", flags, route);
     }
 
     private static String peer(Side side) {

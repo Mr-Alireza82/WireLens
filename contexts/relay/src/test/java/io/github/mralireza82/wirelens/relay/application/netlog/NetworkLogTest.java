@@ -48,8 +48,38 @@ class NetworkLogTest {
     private final NetworkLog log = new NetworkLog(tap, logger);
 
     @Test
-    void namesEveryEndOfAnOpenedConnection() {
+    void namesEveryEndOfAnOpenedConnectionAndReadsTheHandshakesFromTheSockets() {
+        log.publish(new TrafficEvent.ConnectionOpened(T0, SOURCE_LEG));
+        log.publish(new TrafficEvent.ConnectionOpened(T0.plusNanos(1_300_000), DESTINATION_LEG));
+
+        assertThat(logger.lines).containsExactly(
+                "INFO tcp  handshake  source(10.0.0.5:51234) → proxy(10.0.0.2:9000) · SYN, SYN-ACK, ACK (accepted)",
+                "INFO tcp  handshake  proxy(10.0.0.2:60001) → destination(10.0.0.9:8583) · SYN, SYN-ACK, ACK in 1.3 ms",
+                "INFO #3 opened  source(10.0.0.5:51234) → proxy(10.0.0.2:9000) → destination(10.0.0.9:8583)");
+    }
+
+    @Test
+    void readsFinAndRstFromTheSocketsWithoutPacketCapture() {
         open();
+        logger.lines.clear();
+        log.publish(new TrafficEvent.StreamEnded(T0, SOURCE_LEG, Direction.INBOUND));
+        log.publish(new TrafficEvent.StreamEnded(T0, DESTINATION_LEG, Direction.OUTBOUND));
+        log.publish(new TrafficEvent.ConnectionFailed(T0, Side.DESTINATION, Optional.of(ID),
+                Optional.of(DESTINATION), FailureStage.READ, "Connection reset"));
+
+        assertThat(logger.lines).containsExactly(
+                "INFO tcp  FIN        source(10.0.0.5:51234) → proxy(10.0.0.2:9000)",
+                "INFO tcp  FIN        proxy(10.0.0.2:60001) → destination(10.0.0.9:8583)",
+                "INFO tcp  RST        destination(10.0.0.9:8583) → proxy(10.0.0.2:60001)",
+                "INFO #3 failed  read destination(10.0.0.9:8583): Connection reset");
+    }
+
+    @Test
+    void leavesTcpLinesToPacketCaptureWhenItRuns() {
+        log.onStatus(running());
+        logger.lines.clear();
+        open();
+        log.publish(new TrafficEvent.StreamEnded(T0, SOURCE_LEG, Direction.INBOUND));
 
         assertThat(logger.lines).containsExactly(
                 "INFO #3 opened  source(10.0.0.5:51234) → proxy(10.0.0.2:9000) → destination(10.0.0.9:8583)");
@@ -58,13 +88,14 @@ class NetworkLogTest {
     @Test
     void reportsWhoClosedTheConnectionHowLongItLastedAndTheTotals() {
         open();
+        logger.lines.clear();
         log.publish(new TrafficEvent.ConnectionClosed(T0, DESTINATION_LEG, 512, 480, Duration.ofMillis(2100),
                 "destination closed the connection"));
         log.publish(new TrafficEvent.ConnectionClosed(T0, SOURCE_LEG, 480, 512, Duration.ofMillis(2100),
                 "client closed the connection"));
 
         assertThat(logger.lines).last().isEqualTo("INFO #3 closed by source after 2.1 s · 480 B in / 512 B out");
-        assertThat(logger.lines).hasSize(2); // one closed line per connection
+        assertThat(logger.lines).hasSize(1); // one closed line per connection
     }
 
     @Test
@@ -75,20 +106,17 @@ class NetworkLogTest {
         log.publish(data(DESTINATION_LEG, Direction.OUTBOUND, 48, DataOrigin.RELAYED));
         log.publish(data(DESTINATION_LEG, Direction.INBOUND, 2048, DataOrigin.RELAYED));
         log.publish(data(SOURCE_LEG, Direction.OUTBOUND, 21, DataOrigin.INJECTED));
-        log.publish(new TrafficEvent.StreamEnded(T0, SOURCE_LEG, Direction.INBOUND));
 
         assertThat(logger.lines).containsExactly(
                 "DEBUG #3 event: source(10.0.0.5:51234) → destination(10.0.0.9:8583) 48 B",
                 "DEBUG #3 event: destination(10.0.0.9:8583) → source(10.0.0.5:51234) 2.0 KB",
-                "DEBUG #3 event: typed · proxy → source(10.0.0.5:51234) 21 B",
-                "DEBUG #3 event: source(10.0.0.5:51234) finished sending (FIN)");
+                "DEBUG #3 event: typed · proxy → source(10.0.0.5:51234) 21 B");
     }
 
     @Test
     void keepsDataEventsOutOfAnInfoLog() {
         RecordingLogger info = new RecordingLogger(System.Logger.Level.INFO);
         NetworkLog quiet = new NetworkLog(tap, info);
-        quiet.publish(new TrafficEvent.ConnectionOpened(T0, SOURCE_LEG));
         quiet.publish(data(SOURCE_LEG, Direction.INBOUND, 48, DataOrigin.RELAYED));
 
         assertThat(info.lines).isEmpty();
@@ -115,10 +143,13 @@ class NetworkLogTest {
     @Test
     void namesTheEndsOfAFailedConnect() {
         log.publish(new TrafficEvent.ConnectionOpened(T0, SOURCE_LEG));
+        logger.lines.clear();
         log.publish(new TrafficEvent.ConnectionFailed(T0, Side.DESTINATION, Optional.of(ID),
                 Optional.of(DESTINATION), FailureStage.CONNECT, "Connection refused"));
 
-        assertThat(logger.lines).containsExactly("INFO #3 failed  source(10.0.0.5:51234) → proxy(10.0.0.2:9000)"
+        assertThat(logger.lines).containsExactly(
+                "INFO tcp  RST        destination(10.0.0.9:8583) → proxy · answered our SYN (refused)",
+                "INFO #3 failed  source(10.0.0.5:51234) → proxy(10.0.0.2:9000)"
                 + " ✕ destination(10.0.0.9:8583): Connection refused");
     }
 
@@ -126,6 +157,9 @@ class NetworkLogTest {
     void capturesWhileRunningAndShowsTheThreeWayHandshake() {
         log.onStatus(running());
         assertThat(tap.scope).isEqualTo(new PacketTap.Scope(9000, DESTINATION));
+        assertThat(logger.lines).containsExactly(
+                "INFO tcp  packet capture on: every SYN, SYN-ACK, ACK, FIN and RST");
+        logger.lines.clear();
 
         tap.sink.accept(segment(0, SOURCE, PROXY, TcpFlag.SYN));
         tap.sink.accept(segment(1, PROXY, SOURCE, TcpFlag.SYN, TcpFlag.ACK));
@@ -135,11 +169,11 @@ class NetworkLogTest {
         tap.sink.accept(segment(5, DESTINATION, PROXY_OUT, TcpFlag.RST, TcpFlag.ACK));
 
         assertThat(logger.lines).containsExactly(
-                "INFO tcp  source(10.0.0.5:51234) → proxy(10.0.0.2:9000)  SYN",
-                "INFO tcp  proxy(10.0.0.2:9000) → source(10.0.0.5:51234)  SYN-ACK",
-                "INFO tcp  source(10.0.0.5:51234) → proxy(10.0.0.2:9000)  ACK · handshake complete in 2.0 ms",
-                "INFO tcp  proxy(10.0.0.2:60001) → destination(10.0.0.9:8583)  SYN",
-                "INFO tcp  destination(10.0.0.9:8583) → proxy(10.0.0.2:60001)  RST-ACK");
+                "INFO tcp  SYN        source(10.0.0.5:51234) → proxy(10.0.0.2:9000)",
+                "INFO tcp  SYN-ACK    proxy(10.0.0.2:9000) → source(10.0.0.5:51234)",
+                "INFO tcp  ACK        source(10.0.0.5:51234) → proxy(10.0.0.2:9000) · handshake complete in 2.0 ms",
+                "INFO tcp  SYN        proxy(10.0.0.2:60001) → destination(10.0.0.9:8583)",
+                "INFO tcp  RST-ACK    destination(10.0.0.9:8583) → proxy(10.0.0.2:60001)");
     }
 
     @Test
@@ -158,7 +192,7 @@ class NetworkLogTest {
         noCapture.onStatus(running());
 
         assertThat(logger.lines).singleElement().asString()
-                .startsWith("INFO tcp  handshakes are not shown: ");
+                .startsWith("INFO tcp  packet capture off (").endsWith("come from the relay's sockets");
     }
 
     private void open() {

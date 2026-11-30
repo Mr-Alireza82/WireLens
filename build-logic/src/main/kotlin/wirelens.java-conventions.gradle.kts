@@ -8,7 +8,7 @@ plugins {
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
 group = "io.github.mralireza82.wirelens"
-version = "1.1.0"
+version = "1.2.0"
 
 // Nested projects share last names (e.g. "file", "tcp"), so jars are named after the full path:
 // :adapters:storage:file -> adapters-storage-file-1.0.0.jar.

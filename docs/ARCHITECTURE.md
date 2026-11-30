@@ -183,7 +183,11 @@ connections and data, a `HoldListener` for hold decisions, and a `ProxyService` 
   and to or from the destination, so data packets never cross into Java. `TcpPacketParser` reads the IPv4 or
   IPv6 and TCP headers from a 128-byte snapshot.
 * Loading a packet driver needs administrator rights on Windows. Without them `WinDivertTap.open` throws an
-  `IOException` with advice, `NetworkLog` writes it once, and everything else carries on.
+  `IOException`, `NetworkLog` says so once and falls back to **socket-derived** `tcp` lines, which need no rights:
+  the client's `ConnectionOpened` is an accepted handshake, the time from it to the destination's
+  `ConnectionOpened` is our connect's handshake, an inbound `StreamEnded` is the peer's FIN and an outbound one
+  ours, and "connection refused" / "connection reset" are RSTs. With capture on, those lines are left to the real
+  packets so nothing is shown twice.
 
 ## 5. Threading model
 

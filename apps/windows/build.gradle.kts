@@ -21,6 +21,7 @@ javafx {
 dependencies {
     implementation(project(":di:dagger"))
     implementation(project(":adapters:gui:javafx"))
+    implementation(libs.jna) // switches the debug console to UTF-8 (Logging)
 }
 
 val mainClassName = "io.github.mralireza82.wirelens.app.windows.Main"
